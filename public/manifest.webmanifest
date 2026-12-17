@@ -1,0 +1,10 @@
+{
+  "name": "QRStudio — Free QR Code Generator",
+  "short_name": "QRStudio",
+  "description": "Create beautiful, static QR codes that never expire. Free, private, no sign-up.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fcfcfd",
+  "theme_color": "#4f46e5",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
