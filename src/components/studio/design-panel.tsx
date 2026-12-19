@@ -59,9 +59,16 @@ export function DesignPanel({
 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-0">
-      <TabsList className="grid h-auto w-full grid-cols-5 rounded-xl p-1">
+      {/* The shared tab list is 32px tall when horizontal, and that rule wins
+          over a plain h-auto, so the bar was shorter than these two-line tabs.
+          A column is never narrower than its label, as in the type picker. */}
+      <TabsList className="grid h-auto w-full grid-cols-[repeat(5,minmax(min-content,1fr))] rounded-xl p-1 group-data-horizontal/tabs:h-auto!">
         {tabs.map(({ id, label, icon: Icon }) => (
-          <TabsTrigger key={id} value={id} className="flex h-auto flex-col gap-1 rounded-lg py-1.5 text-[11px] sm:flex-row sm:text-xs">
+          <TabsTrigger
+            key={id}
+            value={id}
+            className="flex h-auto flex-col gap-1 rounded-lg py-1.5 text-[11px] max-[375px]:px-0.5 max-[345px]:text-[10px] sm:flex-row sm:text-xs"
+          >
             <Icon className="size-4" />
             <span>{label}</span>
           </TabsTrigger>
