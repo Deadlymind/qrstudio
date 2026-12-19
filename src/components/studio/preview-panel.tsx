@@ -191,7 +191,9 @@ export function PreviewPanel({
 
       {/* Export */}
       <div className="space-y-4 border-t px-4 py-5 sm:px-5">
-        <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+        {/* Side by side needs about 325px; on a narrower card the size goes
+            under the format instead of being cut off at the card's edge. */}
+        <div className="grid grid-cols-1 items-end gap-3 min-[400px]:grid-cols-[1fr_auto]">
           <div className="space-y-1.5">
             <span className="text-xs font-medium text-muted-foreground">Format</span>
             <Segmented
