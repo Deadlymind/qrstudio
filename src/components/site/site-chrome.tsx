@@ -92,6 +92,7 @@ export function SiteFooter() {
             <li><a className="hover:text-foreground" href="#faq">FAQ</a></li>
             <li><a className="hover:text-foreground" href="#privacy">Privacy</a></li>
             <li><a className="hover:text-foreground" href="https://deadlymind.com/loadout">More free tools</a></li>
+            <li><a className="hover:text-foreground" href="https://github.com/Deadlymind/qrstudio">Source on GitHub</a></li>
           </ul>
         </div>
       </div>
