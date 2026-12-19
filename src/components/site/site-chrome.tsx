@@ -91,6 +91,7 @@ export function SiteFooter() {
             <li><a className="hover:text-foreground" href="#features">Features</a></li>
             <li><a className="hover:text-foreground" href="#faq">FAQ</a></li>
             <li><a className="hover:text-foreground" href="#privacy">Privacy</a></li>
+            <li><a className="hover:text-foreground" href="https://deadlymind.com/loadout">More free tools</a></li>
           </ul>
         </div>
       </div>
