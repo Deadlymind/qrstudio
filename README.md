@@ -106,6 +106,7 @@ output directory `out`.
 Notes for static mode:
 
 - Cache Components are switched off automatically (not supported by static export).
+- `npm run build:static` ends by running `scripts/fix-export.mjs`. Next.js 16 writes the per-segment prefetch files into nested folders when the build runs on Windows, so the browser asks for files that are not there. The script renames them to the expected file names. It does nothing on macOS and Linux, where the export is already correct.
 - `next.config.ts` headers are not applied — set them at the host if you want them, e.g. Netlify `_headers`:
 
   ```
@@ -145,6 +146,7 @@ src/
 scripts/
   check-qr.ts           round-trip test for all content types
   write-seo-files.mjs   robots.txt / sitemap.xml generator
+  fix-export.mjs        renames prefetch files that a static export built on Windows puts in nested folders
 ```
 
 ## Implementation notes
