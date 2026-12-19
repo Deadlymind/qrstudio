@@ -36,6 +36,8 @@ jobs:
         env:
           NEXT_PUBLIC_SITE_URL: ${{ env.SITE_URL }}
           NEXT_TELEMETRY_DISABLED: 1
+          # This app is a static site only when it is told to be.
+          STATIC_EXPORT: 1
 
       - name: Pack the built site
         run: |
