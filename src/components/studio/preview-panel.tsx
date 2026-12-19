@@ -181,7 +181,8 @@ export function PreviewPanel({
       </div>
 
       {/* Issues */}
-      {ready && issues.length > 0 && (
+      {/* Also when the content is too long: that is exactly when its one-click fix is needed. */}
+      {(ready || issues.some((i) => i.id === "too-long")) && issues.length > 0 && (
         <ul className="space-y-2 border-t px-4 py-4 sm:px-5" aria-label="Scannability tips">
           {issues.map((issue) => (
             <IssueRow key={issue.id} issue={issue} onFix={onPatch} />

@@ -96,7 +96,7 @@ export function Studio() {
   const emptyReason = tooLong
     ? "Too much content for one QR code"
     : Object.keys(encoded.errors).length
-      ? "Fix the highlighted fields"
+      ? (Object.values(encoded.errors)[0] ?? "Fix the highlighted fields")
       : encoded.empty
         ? `Fill in the ${CONTENT_TYPE_MAP[contentType].label.toLowerCase()} details`
         : null;

@@ -80,7 +80,8 @@ export async function prepareLogo(file: File, max = 512): Promise<string> {
     // Rasterise SVG so canvas exports are not blocked by tainting rules.
     const text = await file.text();
     const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
-    return rasterize(await loadImage(svgUrl), max);
+    // A vector logo is drawn at full size: a 24 px icon kept at 24 px came out blurred in the code.
+    return rasterize(await loadImage(svgUrl), max, true);
   }
   const url = URL.createObjectURL(file);
   try {
@@ -90,10 +91,10 @@ export async function prepareLogo(file: File, max = 512): Promise<string> {
   }
 }
 
-function rasterize(img: HTMLImageElement, max: number): string {
+function rasterize(img: HTMLImageElement, max: number, upscale = false): string {
   const w = img.naturalWidth || max;
   const h = img.naturalHeight || max;
-  const scale = Math.min(1, max / Math.max(w, h));
+  const scale = upscale ? max / Math.max(w, h) : Math.min(1, max / Math.max(w, h));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));

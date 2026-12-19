@@ -269,14 +269,16 @@ export function normalizeUrl(v: string): string | null {
   let s = v.trim();
   if (!s) return null;
   if (/\s/.test(s)) return null;
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = `https://${s}`;
+  // "example.com:8080/path" starts like a scheme but is a host and a port.
+  if (!/^[a-z][a-z0-9+.-]*:(?!\d{1,5}(?:[/?#]|$))/i.test(s)) s = `https://${s}`;
   try {
     const u = new URL(s);
     if (!["http:", "https:", "ftp:"].includes(u.protocol)) return null;
     const host = u.hostname;
     if (!host) return null;
     const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
-    if (!isIp && host !== "localhost" && !/\.[a-z\u00a1-\uffff-]{2,}$/i.test(host)) return null;
+    // The browser writes a non-Latin ending in its xn-- form, which may hold digits (.рф is xn--p1ai).
+    if (!isIp && host !== "localhost" && !/\.(?:[a-z\u00a1-\uffff-]{2,}|xn--[a-z0-9-]+)$/i.test(host)) return null;
     return s;
   } catch {
     return null;
@@ -404,8 +406,10 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
       const raw = val("phone");
       if (!raw) return result(null, {}, true);
       const phone = normalizePhone(raw);
-      const digits = phone?.replace(/\D/g, "") ?? "";
-      if (!phone || digits.length < 7)
+      // wa.me wants the international number with no leading zeros: 0044... becomes 44..., and a national
+      // number such as 07700... is refused instead of making a dead link.
+      const digits = (phone?.replace(/\D/g, "") ?? "").replace(/^00/, "");
+      if (!phone || digits.length < 7 || digits.startsWith("0"))
         errors.phone = "Enter a full international number, e.g. +44 7700 900123.";
       const msg = v.message ?? "";
       return result(`https://wa.me/${digits}${msg.trim() ? `?text=${encodeURIComponent(msg)}` : ""}`, errors);
@@ -488,7 +492,8 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
         }
         if (!dtStart) errors.start = "Invalid start date.";
         if (!dtEnd) errors.end = "Invalid end date.";
-        if (dtStart && dtEnd && new Date(end).getTime() < new Date(start).getTime())
+        // An all-day event has no times: compare the days only.
+        if (dtStart && dtEnd && (allDay ? (toIcsDate(end) ?? "") < dtStart : new Date(end).getTime() < new Date(start).getTime()))
           errors.end = "The event must end after it starts.";
       }
       const lines = ["BEGIN:VEVENT", `SUMMARY:${escapeText(title)}`];
