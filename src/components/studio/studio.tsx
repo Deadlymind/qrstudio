@@ -223,7 +223,7 @@ export function Studio() {
       <div
         ref={studioRef}
         id="studio"
-        className="grid scroll-mt-20 gap-6 [grid-template-areas:'content'_'preview'_'design'] lg:grid-cols-[minmax(0,1fr)_400px] lg:[grid-template-areas:'content_preview'_'design_preview'] xl:grid-cols-[minmax(0,1fr)_440px]"
+        className="grid scroll-mt-20 grid-cols-1 gap-6 [grid-template-areas:'content'_'preview'_'design'] lg:grid-cols-[minmax(0,1fr)_400px] lg:[grid-template-areas:'content_preview'_'design_preview'] xl:grid-cols-[minmax(0,1fr)_440px]"
       >
         {/* Content */}
         <section
