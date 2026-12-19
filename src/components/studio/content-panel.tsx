@@ -28,7 +28,14 @@ export function ContentTypePicker({
   onChange: (t: ContentType) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label="QR code type" className="grid grid-cols-5 gap-2">
+    // A column is never narrower than its longest label ("WhatsApp"), so on a
+    // narrow phone that column takes room from the others instead of the word
+    // running over its button. Below 345px the labels are a size smaller.
+    <div
+      role="radiogroup"
+      aria-label="QR code type"
+      className="grid grid-cols-[repeat(5,minmax(min-content,1fr))] gap-2 max-[375px]:gap-1"
+    >
       {CONTENT_TYPES.map((t) => {
         const Icon = CONTENT_ICONS[t.id];
         const active = t.id === value;
@@ -41,7 +48,7 @@ export function ContentTypePicker({
             title={t.description}
             onClick={() => onChange(t.id)}
             className={cn(
-              "flex flex-col items-center gap-1.5 rounded-xl border px-1 py-2.5 text-[11px] font-medium transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/40 sm:text-xs",
+              "flex flex-col items-center gap-1.5 rounded-xl border px-1 py-2.5 text-[11px] font-medium transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/40 max-[345px]:px-0.5 max-[345px]:text-[10px] sm:text-xs",
               active
                 ? "border-primary bg-primary text-primary-foreground shadow-md shadow-primary/20"
                 : "bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground dark:bg-input/10",
