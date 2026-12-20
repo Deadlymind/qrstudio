@@ -257,7 +257,8 @@ export function isValidEmail(v: string) {
 
 /** Normalises a phone number to `+digits` / `digits`; returns null when invalid. */
 export function normalizePhone(v: string): string | null {
-  const trimmed = v.trim();
+  // "+44 (0) 7700 900123": the (0) is dialled only inside the country, never after the country code.
+  const trimmed = v.trim().replace(/^((?:\+|00)[\d\s.\-/]*)\(\s*0\s*\)/, "$1");
   if (!/^\+?[\d\s().\-/]+$/.test(trimmed)) return null;
   const digits = trimmed.replace(/\D/g, "");
   if (digits.length < 3 || digits.length > 15) return null;
@@ -302,7 +303,8 @@ function pad(n: number) {
 /** Convert a `datetime-local` value to an iCalendar UTC timestamp. */
 function toIcsUtc(local: string): string | null {
   const d = new Date(local);
-  if (Number.isNaN(d.getTime())) return null;
+  // A year typed as "27" arrives as 0027: refuse it instead of writing a broken date.
+  if (Number.isNaN(d.getTime()) || d.getUTCFullYear() < 1000) return null;
   return (
     `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}` +
     `T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`
@@ -311,7 +313,7 @@ function toIcsUtc(local: string): string | null {
 
 function toIcsDate(local: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(local);
-  return m ? `${m[1]}${m[2]}${m[3]}` : null;
+  return m && Number(m[1]) >= 1000 ? `${m[1]}${m[2]}${m[3]}` : null;
 }
 
 function addOneDay(yyyymmdd: string): string {
@@ -336,6 +338,8 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
 
   // Enforce declared max lengths for every type.
   for (const f of CONTENT_TYPE_MAP[type].fields) {
+    // The password of an open network is neither shown nor used, so its length must not block the code.
+    if (type === "wifi" && f.key === "password" && v.security === "nopass") continue;
     if (f.maxLength && (v[f.key] ?? "").length > f.maxLength) {
       errors[f.key] = `Keep this under ${f.maxLength} characters.`;
     }

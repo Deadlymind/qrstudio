@@ -214,7 +214,7 @@ export function DesignPanel({
       </TabsContent>
 
       <TabsContent value="logo" className="space-y-6 pt-5">
-        <LogoUploader design={design} onChange={onChange} />
+        <LogoUploader design={design} onChange={onChange} payloadBytes={payloadBytes} />
       </TabsContent>
 
       <TabsContent value="advanced" className="space-y-6 pt-5">
@@ -275,9 +275,11 @@ function Stat({ label, value }: { label: string; value: string }) {
 function LogoUploader({
   design,
   onChange,
+  payloadBytes,
 }: {
   design: QRDesign;
   onChange: (patch: Partial<QRDesign>) => void;
+  payloadBytes: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -297,9 +299,13 @@ function LogoUploader({
     try {
       const logo = await prepareLogo(file);
       const patch: Partial<QRDesign> = { logo };
-      if (design.errorCorrection === "L" || design.errorCorrection === "M") {
-        patch.errorCorrection = "H";
-        toast.success("Logo added", { description: "Error correction raised to High so the code stays scannable." });
+      // Raise only as far as the content still fits: the largest code holds 1,273 bytes at High, 1,663 at Quartile.
+      const raised = payloadBytes <= 1273 ? "H" : payloadBytes <= 1663 ? "Q" : null;
+      if ((design.errorCorrection === "L" || design.errorCorrection === "M") && raised) {
+        patch.errorCorrection = raised;
+        toast.success("Logo added", {
+          description: `Error correction raised to ${raised === "H" ? "High" : "Quartile"} so the code stays scannable.`,
+        });
       } else {
         toast.success("Logo added");
       }
