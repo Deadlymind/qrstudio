@@ -1,5 +1,7 @@
 # QRStudio
 
+**Live site: [qrstudio.deadlymind.com](https://qrstudio.deadlymind.com)**
+
 A free, private QR code generator and design studio. Every code is generated in the browser — no backend,
 no database, no accounts, no analytics. Codes are **static**: the content is encoded directly in the pattern,
 so they never expire.
