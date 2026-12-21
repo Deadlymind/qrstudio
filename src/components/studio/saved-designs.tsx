@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Copy, Download, FolderOpen, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { errorMessage, message, NamedMessage } from "./messages";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -21,7 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CONTENT_TYPE_MAP, encodeContent, summarizeContent } from "@/lib/qr/content";
+import { CONTENT_TYPE_MAP, encodeContent, fitDesignName, summarizeContent } from "@/lib/qr/content";
 import { downloadBlob, renderBlob } from "@/lib/qr/render";
 import {
   deleteDesign,
@@ -37,8 +40,6 @@ export function useSavedDesigns() {
   return useSyncExternalStore(subscribeDesigns, getDesignsSnapshot, getServerDesignsSnapshot);
 }
 
-const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
 export function SavedDesigns({
   activeId,
   onEdit,
@@ -48,6 +49,11 @@ export function SavedDesigns({
   onEdit: (d: SavedDesign) => void;
   onDuplicate: (d: SavedDesign) => void;
 }) {
+  const lang = useLocale();
+  const dateFmt = useMemo(() => new Intl.DateTimeFormat(lang, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }), [lang]);
   const designs = useSavedDesigns();
   const [renaming, setRenaming] = useState<SavedDesign | null>(null);
   const [deleting, setDeleting] = useState<SavedDesign | null>(null);
@@ -56,14 +62,14 @@ export function SavedDesigns({
   async function quickDownload(d: SavedDesign) {
     const { payload } = encodeContent(d.contentType, d.content);
     if (!payload) {
-      toast.error("This design's content is incomplete. Open it to fix.");
+      toast.error(message("This design's content is incomplete. Open it to fix."));
       return;
     }
     try {
       const blob = await renderBlob(payload, d.design, "png");
       downloadBlob(blob, `${slug(d.name)}-${d.design.size}px.png`);
     } catch {
-      toast.error("Export failed.");
+      toast.error(message("Export failed."));
     }
   }
 
@@ -79,8 +85,8 @@ export function SavedDesigns({
           </p>
         </div>
         {designs.length > 0 && (
-          <Badge variant="secondary" className="font-mono">
-            {designs.length} saved
+          <Badge variant="secondary" className="font-mono" translate="no">
+            {t("{count} saved", { count: designs.length.toLocaleString(lang) })}
           </Badge>
         )}
       </div>
@@ -108,7 +114,8 @@ export function SavedDesigns({
                   type="button"
                   onClick={() => onEdit(d)}
                   className="block w-full bg-muted/40 p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-                  aria-label={`Open ${d.name}`}
+                  translate="no"
+                  aria-label={t("Open {name}", { name: d.name })}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -120,21 +127,21 @@ export function SavedDesigns({
                 </button>
                 <div className="flex items-start gap-2 p-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium" title={d.name} translate="no">
+                    <p dir="auto" className="truncate text-sm font-medium" title={d.name} translate="no">
                       {d.name}
                     </p>
-                    <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+                    <p translate="no" className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
                       <Icon className="size-3 shrink-0" />
-                      {CONTENT_TYPE_MAP[d.contentType]?.label} · {dateFmt.format(d.updatedAt)}
+                      {t(CONTENT_TYPE_MAP[d.contentType]?.label ?? "QR code")} · <bdi>{dateFmt.format(d.updatedAt)}</bdi>
                     </p>
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger
-                      render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${d.name}`} />}
+                      render={<Button translate="no" variant="ghost" size="icon-sm" aria-label={t("Actions for {name}", { name: d.name })} />}
                     >
                       <MoreHorizontal />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44">
+                    <DropdownMenuContent align="end" className="min-w-44 max-w-[min(90vw,20rem)]">
                       <DropdownMenuItem onClick={() => onEdit(d)}>
                         <FolderOpen /> Open & edit
                       </DropdownMenuItem>
@@ -171,11 +178,12 @@ export function SavedDesigns({
             onSubmit={(e) => {
               e.preventDefault();
               if (!renaming) return;
-              const trimmed = name.trim().slice(0, 80) || summarizeContent(renaming.contentType, renaming.content);
+              const trimmed = fitDesignName(name.trim() || summarizeContent(renaming.contentType, renaming.content, t));
               try {
                 upsertDesign({ ...renaming, name: trimmed, updatedAt: Date.now() });
               } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Couldn't save.");
+                toast.error(errorMessage(err, "Couldn't save."));
+                return;
               }
               setRenaming(null);
             }}
@@ -184,7 +192,7 @@ export function SavedDesigns({
             <DialogHeader>
               <DialogTitle>Rename design</DialogTitle>
             </DialogHeader>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus aria-label="Design name" />
+            <Input dir="auto" translate="no" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus aria-label={t("Design name")} />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setRenaming(null)}>
                 Cancel
@@ -198,7 +206,9 @@ export function SavedDesigns({
       <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete “<bdi translate="no">{deleting?.name}</bdi>”?</DialogTitle>
+            <DialogTitle className="break-words">
+              <NamedMessage text="Delete “{name}”?" name={deleting?.name ?? ""} />
+            </DialogTitle>
             <DialogDescription>
               This removes the design from this browser. QR codes you already downloaded or printed keep working —
               static codes never expire.
@@ -211,8 +221,14 @@ export function SavedDesigns({
             <Button
               variant="destructive"
               onClick={() => {
-                if (deleting) deleteDesign(deleting.id);
-                toast.success("Design deleted");
+                if (!deleting) return;
+                try {
+                  deleteDesign(deleting.id);
+                } catch (e) {
+                  toast.error(errorMessage(e, "Couldn't delete the design."));
+                  return;
+                }
+                toast.success(message("Design deleted"));
                 setDeleting(null);
               }}
             >
@@ -226,12 +242,9 @@ export function SavedDesigns({
 }
 
 export function slug(s: string) {
-  return (
-    s
-      .toLowerCase()
-      .replace(/^https?:\/\//, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40) || "qrcode"
-  );
+  // Keep international names in exports. Strip path separators and punctuation.
+  const safe = s.normalize("NFC").toLowerCase().replace(/^https?:\/\//, "")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+  const fallback = t("QR code").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+  return Array.from(safe).slice(0, 40).join("") || fallback || "qrcode";
 }

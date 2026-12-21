@@ -7,6 +7,8 @@ export interface ScanIssue {
   severity: Severity;
   title: string;
   detail: string;
+  /** Interpolate during display so an existing issue follows a language switch. */
+  values?: Record<string, string | number>;
   /** Optional one-click fix. */
   fix?: { label: string; patch: Partial<QRDesign> };
 }
@@ -72,7 +74,8 @@ export function analyzeDesign(d: QRDesign, matrix: MatrixInfo | null): ScanIssue
       id: "contrast-low",
       severity: "error",
       title: "Very low contrast",
-      detail: `Contrast is ${contrast.toFixed(1)}:1. Scanners need a clear difference between dots and background — aim for at least 4:1.`,
+      detail: "Contrast is {contrast}:1. Scanners need a clear difference between dots and background — aim for at least 4:1.",
+      values: { contrast },
       fix: {
         label: "Use dark on white",
         patch: {
@@ -88,7 +91,8 @@ export function analyzeDesign(d: QRDesign, matrix: MatrixInfo | null): ScanIssue
       id: "contrast-mid",
       severity: "warning",
       title: "Contrast could be stronger",
-      detail: `Contrast is ${contrast.toFixed(1)}:1. Older phones and dim lighting work best above 4:1.`,
+      detail: "Contrast is {contrast}:1. Older phones and dim lighting work best above 4:1.",
+      values: { contrast },
     });
   }
 
@@ -122,9 +126,8 @@ export function analyzeDesign(d: QRDesign, matrix: MatrixInfo | null): ScanIssue
         id: "logo-ecc",
         severity: "warning",
         title: "Use High error correction with a logo",
-        detail: `At ${d.errorCorrection} the logo is drawn small (max ~${Math.round(
-          d.logoSize * recovery * 100,
-        )}% of the code) and leaves little spare redundancy. High allows a bigger logo and survives smudges and glare.`,
+        detail: "At {level} the logo is drawn small (max ~{percent}% of the code) and leaves little spare redundancy. High allows a bigger logo and survives smudges and glare.",
+        values: { level: d.errorCorrection, percent: Math.round(d.logoSize * recovery * 100) },
         fix: { label: "Use High", patch: { errorCorrection: "H" } },
       });
     }
@@ -133,7 +136,8 @@ export function analyzeDesign(d: QRDesign, matrix: MatrixInfo | null): ScanIssue
         id: "logo-large",
         severity: "warning",
         title: "Logo uses most of the safety margin",
-        detail: `The logo uses ${Math.round(d.logoSize * 100)}% of the code's error-correction budget, so scratches, creases or glare could make it unreadable. 40% or less is safer for print.`,
+        detail: "The logo uses {percent}% of the code's error-correction budget, so scratches, creases or glare could make it unreadable. 40% or less is safer for print.",
+        values: { percent: Math.round(d.logoSize * 100) },
         fix: { label: "Set to 35%", patch: { logoSize: 0.35 } },
       });
     }
@@ -167,7 +171,8 @@ export function analyzeDesign(d: QRDesign, matrix: MatrixInfo | null): ScanIssue
         id: "dense",
         severity: "warning",
         title: "Dense code",
-        detail: `This content needs a ${matrix.moduleCount}×${matrix.moduleCount} grid. Shorten the content, lower error correction, or print it larger (3 cm+ wide).`,
+        detail: "This content needs a {modules}×{modules} grid. Shorten the content, lower error correction, or print it larger (3 cm+ wide).",
+        values: { modules: matrix.moduleCount },
       });
     }
     const modulePx = d.size / (matrix.moduleCount + 2 * d.quietZone);
@@ -176,7 +181,8 @@ export function analyzeDesign(d: QRDesign, matrix: MatrixInfo | null): ScanIssue
         id: "small-export",
         severity: "warning",
         title: "Export size is small for this content",
-        detail: `Each module would be only ${modulePx.toFixed(1)}px. Use a larger export size so it stays sharp when printed.`,
+        detail: "Each module would be only {pixels}px. Use a larger export size so it stays sharp when printed.",
+        values: { pixels: modulePx },
         fix: { label: "Use 2048px", patch: { size: 2048 } },
       });
     }

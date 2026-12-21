@@ -190,7 +190,7 @@ export default function Home() {
                       <Icon className="size-4.5" />
                     </span>
                     <div>
-                      <h3 className="font-sans text-sm font-semibold">{t.label} QR code</h3>
+                      <h3 className="font-sans text-sm font-semibold">{`${t.label} QR code`}</h3>
                       <p className="mt-0.5 text-sm text-muted-foreground">{TYPE_COPY[t.id]}</p>
                     </div>
                   </li>
@@ -238,7 +238,7 @@ export default function Home() {
           <Accordion className="mt-10 rounded-2xl border bg-card px-5">
             {FAQ.map((f) => (
               <AccordionItem key={f.q} value={f.q}>
-                <AccordionTrigger className="py-4 text-left text-base font-medium">{f.q}</AccordionTrigger>
+                <AccordionTrigger className="py-4 text-start text-base font-medium">{f.q}</AccordionTrigger>
                 <AccordionContent className="pb-4 text-sm leading-relaxed text-muted-foreground">{f.a}</AccordionContent>
               </AccordionItem>
             ))}

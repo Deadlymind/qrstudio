@@ -13,6 +13,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +24,7 @@ import { downloadBlob, renderBlob, type ExportFormat } from "@/lib/qr/render";
 import type { ScanIssue } from "@/lib/qr/scannability";
 import type { VerifyStatus } from "@/lib/qr/verify";
 import { Segmented } from "./controls";
+import { errorMessage, message, NamedMessage } from "./messages";
 
 const FORMATS: { value: ExportFormat; label: string; title: string }[] = [
   { value: "png", label: "PNG", title: "Best for screens and most uses" },
@@ -55,6 +58,7 @@ export function PreviewPanel({
   editingName: string | null;
   image: { url: string | null; error: string | null };
 }) {
+  const lang = useLocale();
   const { url, error } = image;
   const [format, setFormat] = useState<ExportFormat>("png");
   const [sizeDraft, setSizeDraft] = useState<string | null>(null);
@@ -69,15 +73,15 @@ export function PreviewPanel({
       return;
     }
     const clamped = Math.min(MAX_SIZE, Math.max(MIN_SIZE, n));
-    if (clamped !== n) toast.info(`Size must be between ${MIN_SIZE} and ${MAX_SIZE}px.`);
+    if (clamped !== n) toast.info(message("Size must be between {min} and {max}px.", { min: MIN_SIZE, max: MAX_SIZE }));
     onPatch({ size: clamped });
     setSizeDraft(null);
   };
 
   const warnIfUnverified = () => {
     if (verify === "fail") {
-      toast.warning("Heads up: our scan check couldn't read this design.", {
-        description: "Test it with your phone before printing, or apply the suggested fixes.",
+      toast.warning(message("Heads up: our scan check couldn't read this design."), {
+        description: message("Test it with your phone before printing, or apply the suggested fixes."),
       });
     }
   };
@@ -91,13 +95,13 @@ export function PreviewPanel({
         blob,
         format === "svg" ? `${fileBase}.svg` : `${fileBase}-${design.size}px.${format === "jpeg" ? "jpg" : format}`,
       );
-      toast.success(`Downloaded ${format.toUpperCase()}`, {
+      toast.success(message("Downloaded {format}", { format: format.toUpperCase() }), {
         description:
-          format === "svg" ? "Vector file — scales to any size." : `${design.size} × ${design.size} px`,
+          format === "svg" ? message("Vector file — scales to any size.") : message("{size} × {size} px", { size: design.size }),
       });
       warnIfUnverified();
     } catch (e) {
-      toast.error("Export failed", { description: e instanceof Error ? e.message : undefined });
+      toast.error(message("Export failed"), { description: errorMessage(e, "Could not render the QR code.") });
     } finally {
       setBusy(null);
     }
@@ -106,7 +110,7 @@ export function PreviewPanel({
   async function handleCopy() {
     if (!payload) return;
     if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
-      toast.error("Your browser can't copy images. Download the PNG instead.");
+      toast.error(message("Your browser can't copy images. Download the PNG instead."));
       return;
     }
     setBusy("copy");
@@ -114,10 +118,10 @@ export function PreviewPanel({
       // Passing a promise keeps Safari's user-gesture requirement happy.
       const blobPromise = renderBlob(payload, design, "png");
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })]);
-      toast.success("Copied to clipboard", { description: "Paste it into any document or chat." });
+      toast.success(message("Copied to clipboard"), { description: message("Paste it into any document or chat.") });
       warnIfUnverified();
     } catch {
-      toast.error("Couldn't copy the image. Try downloading instead.");
+      toast.error(message("Couldn't copy the image. Try downloading instead."));
     } finally {
       setBusy(null);
     }
@@ -134,8 +138,8 @@ export function PreviewPanel({
   return (
     <div className="overflow-hidden rounded-3xl border bg-card shadow-xl shadow-black/[0.03] dark:shadow-black/40">
       {/* Stage */}
-      <div className="bg-dot-grid relative flex items-center justify-center bg-muted/40 px-6 pt-10 pb-8 sm:px-10">
-        <div className="absolute top-3 left-3 flex items-center gap-2">
+      <div className="bg-dot-grid flex flex-col items-center bg-muted/40 px-6 pt-3 pb-8 sm:px-10">
+        <div className="mb-2 flex w-[calc(100%+1.5rem)] flex-wrap items-center gap-2 sm:w-[calc(100%+3.5rem)]">
           <Badge variant="secondary" className="gap-1 font-mono text-[10px]">
             LIVE
             <span className="relative flex size-1.5">
@@ -144,13 +148,13 @@ export function PreviewPanel({
             </span>
           </Badge>
           {editingName && (
-            <Badge variant="outline" className="max-w-40 truncate text-[10px]">
-              Editing · <bdi translate="no">{editingName}</bdi>
+            <Badge variant="outline" className="max-w-40 text-[10px] [&>span]:truncate" translate="no" title={editingName}>
+              <NamedMessage text="Editing · {name}" name={editingName} />
             </Badge>
           )}
-        </div>
-        <div className="absolute top-3 right-3">
-          <VerifyBadge status={ready ? verify : "idle"} />
+          <div className="ms-auto">
+            <VerifyBadge status={ready ? verify : "idle"} />
+          </div>
         </div>
 
         <div
@@ -173,8 +177,10 @@ export function PreviewPanel({
           {(emptyReason || error) && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/70 p-6 text-center backdrop-blur-sm">
               <ScanLine className="size-8 text-muted-foreground" />
-              <p className="text-sm font-medium">{emptyReason ?? "Couldn't render this code"}</p>
-              {error && !emptyReason && <p className="text-xs text-muted-foreground">{error}</p>}
+              <p translate="no" className="text-sm font-medium">{t(emptyReason ?? "Couldn't render this code")}</p>
+              {error && !emptyReason && (
+                <p className="text-xs text-muted-foreground">{errorMessage(error, "Check the content and try again.")}</p>
+              )}
             </div>
           )}
         </div>
@@ -244,25 +250,27 @@ export function PreviewPanel({
               {s >= 1024 ? `${s / 1024}K` : s}
             </button>
           ))}
-          <span className="ml-auto text-[11px] text-muted-foreground">
+          <span translate="no" className="ms-auto text-[11px] text-muted-foreground">
             {format === "svg"
-              ? "Vector · any size"
+              ? t("Vector · any size")
               : matrix
-                ? `${modulePx.toFixed(1)} px / module`
+                ? t("{pixels} px / module", {
+                    pixels: modulePx.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+                  })
                 : ""}
           </span>
         </div>
 
-        <Button size="lg" className="h-11 w-full text-sm" onClick={handleDownload} disabled={!ready || busy !== null}>
+        <Button size="lg" className="h-auto min-h-11 w-full py-1 text-sm" onClick={handleDownload} disabled={!ready || busy !== null}>
           {busy === "download" ? <Loader2 className="animate-spin" /> : <Download />}
-          Download {format.toUpperCase()}
+          <span translate="no">{t("Download {format}", { format: format.toUpperCase() })}</span>
         </Button>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" className="h-9" onClick={handleCopy} disabled={!ready || busy !== null}>
+          <Button variant="outline" className="h-auto min-h-9 py-1" onClick={handleCopy} disabled={!ready || busy !== null}>
             {busy === "copy" ? <Loader2 className="animate-spin" /> : <ClipboardCopy />}
             Copy image
           </Button>
-          <Button variant="outline" className="h-9" onClick={onSave} disabled={!ready}>
+          <Button variant="outline" className="h-auto min-h-9 py-1" onClick={onSave} disabled={!ready}>
             <Save /> {editingName ? "Save changes" : "Save design"}
           </Button>
         </div>
@@ -300,7 +308,7 @@ function VerifyBadge({ status }: { status: VerifyStatus }) {
       )}
     >
       {map.icon}
-      {map.text}
+      {message(map.text)}
     </span>
   );
 }
@@ -325,12 +333,12 @@ function IssueRow({ issue, onFix }: { issue: ScanIssue; onFix: (p: Partial<QRDes
         )}
       />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{issue.title}</p>
-        <p className="text-xs leading-relaxed text-muted-foreground">{issue.detail}</p>
+        <p className="text-sm font-medium">{message(issue.title)}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{message(issue.detail, issue.values)}</p>
       </div>
       {issue.fix && (
-        <Button size="xs" variant="outline" className="shrink-0 self-start" onClick={() => onFix(issue.fix!.patch)}>
-          {issue.fix.label}
+        <Button size="xs" variant="outline" className="h-auto min-h-6 max-w-[40%] self-start py-1" onClick={() => onFix(issue.fix!.patch)}>
+          {message(issue.fix.label)}
         </Button>
       )}
     </li>

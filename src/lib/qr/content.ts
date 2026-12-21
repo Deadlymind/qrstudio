@@ -514,28 +514,37 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
   }
 }
 
-/** A short human summary of the encoded content for history cards. */
-export function summarizeContent(type: ContentType, v: ContentValues): string {
+/** Match the name input's UTF-16 limit without leaving half a character. */
+export function fitDesignName(name: string, limit = 80): string {
+  return name.slice(0, limit).replace(/[\uD800-\uDBFF]$/, "");
+}
+
+/** Translate only the built-in label, never the contact, URL, SSID or message. */
+export function summarizeContent(
+  type: ContentType,
+  v: ContentValues,
+  translate: (label: string) => string = (label) => label,
+): string {
+  const label = translate(CONTENT_TYPE_MAP[type].label);
   switch (type) {
     case "url":
-      return v.url || "Website";
+      return v.url || label;
     case "text":
-      return (v.text || "Text").slice(0, 80);
+      return fitDesignName(v.text || label);
     case "wifi":
-      return v.ssid ? `Wi-Fi · ${v.ssid}` : "Wi-Fi";
+      return v.ssid ? `${label} · ${v.ssid}` : label;
     case "email":
-      return v.to || "Email";
+      return v.to || label;
     case "phone":
-      return v.phone || "Phone";
+      return v.phone || label;
     case "sms":
-      return v.phone ? `SMS · ${v.phone}` : "SMS";
     case "whatsapp":
-      return v.phone ? `WhatsApp · ${v.phone}` : "WhatsApp";
+      return v.phone ? `${label} · ${v.phone}` : label;
     case "vcard":
-      return [v.firstName, v.lastName].filter(Boolean).join(" ") || v.org || "Contact";
+      return [v.firstName, v.lastName].filter(Boolean).join(" ") || v.org || label;
     case "geo":
-      return v.label || (v.lat && v.lng ? `${v.lat}, ${v.lng}` : "Location");
+      return v.label || (v.lat && v.lng ? `${v.lat}, ${v.lng}` : label);
     case "event":
-      return v.title || "Event";
+      return v.title || label;
   }
 }

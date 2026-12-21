@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { Eye, EyeOff, LocateFixed } from "lucide-react";
 import { toast } from "sonner";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { message } from "./messages";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +22,6 @@ import {
 } from "@/lib/qr/content";
 import { CONTENT_ICONS } from "@/lib/qr/icons";
 
-
 export function ContentTypePicker({
   value,
   onChange,
@@ -28,9 +30,7 @@ export function ContentTypePicker({
   onChange: (t: ContentType) => void;
 }) {
   return (
-    // A column is never narrower than its longest label ("WhatsApp"), so on a
-    // narrow phone that column takes room from the others instead of the word
-    // running over its button. Below 345px the labels are a size smaller.
+    // Keep the two rows aligned and let longer labels wrap on small phones.
     <div
       role="radiogroup"
       aria-label="QR code type"
@@ -55,7 +55,7 @@ export function ContentTypePicker({
             )}
           >
             <Icon className="size-4.5" />
-            <span className="truncate">{t.label}</span>
+            <span className="max-w-full wrap-anywhere text-center">{t.label}</span>
           </button>
         );
       })}
@@ -103,9 +103,10 @@ export function ContentForm({
             type="button"
             variant="outline"
             size="sm"
+            className="h-auto min-h-7 max-w-full py-1"
             onClick={() => {
               if (!("geolocation" in navigator)) {
-                toast.error("Location is not available in this browser.");
+                toast.error(message("Location is not available in this browser."));
                 return;
               }
               navigator.geolocation.getCurrentPosition(
@@ -115,7 +116,7 @@ export function ContentForm({
                     lat: pos.coords.latitude.toFixed(6),
                     lng: pos.coords.longitude.toFixed(6),
                   }),
-                () => toast.error("Couldn't get your location. Check browser permissions."),
+                () => toast.error(message("Couldn't get your location. Check browser permissions.")),
                 { enableHighAccuracy: true, timeout: 10000 },
               );
             }}
@@ -145,8 +146,10 @@ function Field({
   onBlur: () => void;
 }) {
   const id = `field-${f.key}`;
+  const lang = useLocale();
   const [reveal, setReveal] = useState(false);
   const describedBy = error ? `${id}-error` : f.hint ? `${id}-hint` : undefined;
+  const placeholder = f.placeholder ? t(f.placeholder) : undefined;
 
   if (f.kind === "checkbox") {
     return (
@@ -168,18 +171,19 @@ function Field({
 
   let control: React.ReactNode;
   if (f.kind === "select") {
+    const options = f.options?.map((option) => ({ ...option, label: t(option.label) }));
     control = (
       <Select
         value={value || f.options?.[0]?.value}
         onValueChange={(v) => v && onChange(String(v))}
-        items={f.options}
+        items={options}
       >
         <SelectTrigger id={id} className="h-9 w-full">
-          <SelectValue />
+          <SelectValue translate="no" />
         </SelectTrigger>
         <SelectContent>
-          {f.options?.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
+          {options?.map((o) => (
+            <SelectItem key={o.value} value={o.value} translate="no">
               {o.label}
             </SelectItem>
           ))}
@@ -191,23 +195,26 @@ function Field({
       <div className="relative">
         <Textarea
           id={id}
+          dir="auto"
+          translate="no"
           value={value}
-          placeholder={f.placeholder}
+          placeholder={placeholder}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
           rows={f.key === "text" ? 5 : 3}
-          className="resize-y"
+          className="resize-y pb-5"
         />
         {f.maxLength && (
           <span
+            dir="ltr"
             className={cn(
-              "pointer-events-none absolute right-2 bottom-1.5 font-mono text-[10px] text-muted-foreground",
+              "pointer-events-none absolute end-2 bottom-1.5 font-mono text-[10px] text-muted-foreground",
               value.length > f.maxLength && "text-destructive",
             )}
           >
-            {value.length}/{f.maxLength}
+            {value.length.toLocaleString(lang, { useGrouping: false })}/{f.maxLength.toLocaleString(lang, { useGrouping: false })}
           </span>
         )}
       </div>
@@ -219,24 +226,28 @@ function Field({
       <div className="relative">
         <Input
           id={id}
+          lang={lang}
+          translate="no"
+          dir={["url", "email", "number", "tel", "datetime-local"].includes(f.kind) ? "ltr" : "auto"}
           type={inputType}
           inputMode={f.kind === "url" ? "url" : f.kind === "number" ? "decimal" : undefined}
           step={f.kind === "number" ? "any" : undefined}
           autoComplete={f.kind === "password" ? "off" : undefined}
           value={value}
-          placeholder={f.placeholder}
+          placeholder={placeholder}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
-          className={cn("h-9", f.kind === "password" && "pr-9")}
+          className={cn("h-9", f.kind === "password" && "px-9")}
         />
         {f.kind === "password" && (
           <button
             type="button"
             onClick={() => setReveal((r) => !r)}
-            aria-label={reveal ? "Hide password" : "Show password"}
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+            translate="no"
+            aria-label={t(reveal ? "Hide password" : "Show password")}
+            className="absolute top-1/2 end-2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
           >
             {reveal ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
@@ -250,8 +261,8 @@ function Field({
       {label}
       {control}
       {error ? (
-        <p id={`${id}-error`} className="mt-1.5 text-xs text-destructive">
-          {error}
+        <p translate="no" id={`${id}-error`} className="mt-1.5 text-xs text-destructive">
+          {t(error)}
         </p>
       ) : f.hint ? (
         <p id={`${id}-hint`} className="mt-1.5 text-[11px] text-muted-foreground">

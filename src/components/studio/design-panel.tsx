@@ -3,6 +3,9 @@
 import { useRef, useState } from "react";
 import { ArrowLeftRight, ImagePlus, LayoutTemplate, Palette, Settings2, Shapes, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { message } from "./messages";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,6 +38,8 @@ const QUICK_PALETTES: { fg: string; bg: string; name: string }[] = [
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp", "image/svg+xml", "image/gif"];
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 
+const moduleCount = (value: number) => plural(value, "{count} module", "{count} modules");
+
 export function DesignPanel({
   design,
   onChange,
@@ -48,6 +53,7 @@ export function DesignPanel({
   matrix: MatrixInfo | null;
   payloadBytes: number;
 }) {
+  const lang = useLocale();
   const [tab, setTab] = useState<string>("templates");
   const tabs = [
     { id: "templates", label: "Templates", icon: LayoutTemplate },
@@ -67,10 +73,10 @@ export function DesignPanel({
           <TabsTrigger
             key={id}
             value={id}
-            className="flex h-auto flex-col gap-1 rounded-lg py-1.5 text-[11px] max-[375px]:px-0.5 max-[345px]:text-[10px] sm:flex-row sm:text-xs"
+            className="flex h-auto min-w-0 flex-col gap-1 rounded-lg py-1.5 text-[11px] whitespace-normal max-[375px]:px-0.5 max-[345px]:text-[10px] sm:flex-row sm:text-xs"
           >
             <Icon className="size-4" />
-            <span>{label}</span>
+            <span className="min-w-0 wrap-anywhere">{label}</span>
           </TabsTrigger>
         ))}
       </TabsList>
@@ -119,8 +125,9 @@ export function DesignPanel({
               <button
                 key={p.name}
                 type="button"
-                title={p.name}
-                aria-label={`Apply ${p.name} palette`}
+                translate="no"
+                title={t(p.name)}
+                aria-label={t(`Apply ${p.name} palette`)}
                 onClick={() =>
                   onChange({
                     dotsFill: { ...design.dotsFill, mode: "solid", color: p.fg },
@@ -233,7 +240,7 @@ export function DesignPanel({
               label: (
                 <span className="flex flex-col leading-tight">
                   <span>{l.value}</span>
-                  <span className="text-[10px] font-normal opacity-70">{Math.round(l.recovery * 100)}%</span>
+                  <span className="text-[10px] font-normal opacity-70">{l.recovery.toLocaleString(lang, { style: "percent" })}</span>
                 </span>
               ),
             }))}
@@ -248,15 +255,15 @@ export function DesignPanel({
             min={0}
             max={10}
             onChange={(quietZone) => onChange({ quietZone })}
-            format={(v) => `${v} module${v === 1 ? "" : "s"}`}
+            format={moduleCount}
             hint="The QR standard recommends 4 modules. Go lower only if the code sits on a plain, light surface."
           />
         </ControlGroup>
 
         <div className="grid grid-cols-3 gap-2 rounded-xl border bg-muted/40 p-3 text-center">
-          <Stat label="Version" value={matrix ? String(matrix.version) : "—"} />
-          <Stat label="Grid" value={matrix ? `${matrix.moduleCount}×${matrix.moduleCount}` : "—"} />
-          <Stat label="Data" value={`${payloadBytes} B`} />
+          <Stat label="Version" value={matrix ? matrix.version.toLocaleString(lang) : "—"} />
+          <Stat label="Grid" value={matrix ? `${matrix.moduleCount.toLocaleString(lang)}×${matrix.moduleCount.toLocaleString(lang)}` : "—"} />
+          <Stat label="Data" value={t("{bytes} B", { bytes: payloadBytes.toLocaleString(lang, { useGrouping: false }) })} />
         </div>
       </TabsContent>
     </Tabs>
@@ -266,7 +273,7 @@ export function DesignPanel({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="font-mono text-sm font-semibold tabular-nums">{value}</div>
+      <div translate="no" className="font-mono text-sm font-semibold tabular-nums">{value}</div>
       <div className="text-[10px] tracking-wide text-muted-foreground uppercase">{label}</div>
     </div>
   );
@@ -288,11 +295,11 @@ function LogoUploader({
   async function handleFile(file: File | undefined) {
     if (!file) return;
     if (!ACCEPTED.includes(file.type)) {
-      toast.error("Use a PNG, JPG, WebP, GIF or SVG image.");
+      toast.error(message("Use a PNG, JPG, WebP, GIF or SVG image."));
       return;
     }
     if (file.size > MAX_LOGO_BYTES) {
-      toast.error("That image is larger than 5 MB.");
+      toast.error(message("That image is larger than 5 MB."));
       return;
     }
     setBusy(true);
@@ -303,15 +310,15 @@ function LogoUploader({
       const raised = payloadBytes <= 1273 ? "H" : payloadBytes <= 1663 ? "Q" : null;
       if ((design.errorCorrection === "L" || design.errorCorrection === "M") && raised) {
         patch.errorCorrection = raised;
-        toast.success("Logo added", {
-          description: `Error correction raised to ${raised === "H" ? "High" : "Quartile"} so the code stays scannable.`,
+        toast.success(message("Logo added"), {
+          description: message(`Error correction raised to ${raised === "H" ? "High" : "Quartile"} so the code stays scannable.`),
         });
       } else {
-        toast.success("Logo added");
+        toast.success(message("Logo added"));
       }
       onChange(patch);
     } catch {
-      toast.error("Couldn't read that image.");
+      toast.error(message("Couldn't read that image."));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -350,11 +357,11 @@ function LogoUploader({
               Drop an image here, or choose a file. PNG/SVG with transparency looks best.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => inputRef.current?.click()} disabled={busy}>
+              <Button size="sm" className="h-auto min-h-7 max-w-full py-1" onClick={() => inputRef.current?.click()} disabled={busy}>
                 <Upload /> {design.logo ? "Replace" : "Upload logo"}
               </Button>
               {design.logo && (
-                <Button size="sm" variant="outline" onClick={() => onChange({ logo: null })}>
+                <Button size="sm" variant="outline" className="h-auto min-h-7 max-w-full py-1" onClick={() => onChange({ logo: null })}>
                   <Trash2 /> Remove
                 </Button>
               )}
@@ -378,7 +385,7 @@ function LogoUploader({
           min={10}
           max={50}
           onChange={(v) => onChange({ logoSize: v / 100 })}
-          format={(v) => `${v}%`}
+          format={(v, lang) => (v / 100).toLocaleString(lang, { style: "percent" })}
           hint="Share of the code's error-correction budget the logo may cover. The logo is sized automatically so the data stays recoverable — higher error correction allows a bigger logo."
         />
         <SliderField
@@ -387,7 +394,7 @@ function LogoUploader({
           min={0}
           max={4}
           onChange={(logoMargin) => onChange({ logoMargin })}
-          format={(v) => `${v} module${v === 1 ? "" : "s"}`}
+          format={moduleCount}
         />
         <SwitchRow
           label="Hide dots behind logo"

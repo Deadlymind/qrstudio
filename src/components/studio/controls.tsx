@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useLocale } from "@/use-locale";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
@@ -52,6 +54,7 @@ export function ColorField({
   className?: string;
 }) {
   const id = useId();
+  useLocale();
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? value;
   const invalid = draft !== null && !HEX_RE.test(draft);
@@ -71,7 +74,8 @@ export function ColorField({
           <span className="absolute inset-0" style={{ background: value }} />
           <input
             type="color"
-            aria-label={`${label} colour picker`}
+            translate="no"
+            aria-label={t(`${label} colour picker`)}
             value={HEX_RE.test(value) ? value : "#000000"}
             onChange={(e) => {
               setDraft(null);
@@ -82,6 +86,8 @@ export function ColorField({
         </span>
         <input
           id={id}
+          dir="ltr"
+          translate="no"
           value={shown}
           spellCheck={false}
           maxLength={7}
@@ -141,7 +147,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               "flex-1 rounded-md px-2 font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-              size === "sm" ? "h-7 text-xs" : "h-8 text-sm",
+              size === "sm" ? "min-h-7 text-xs" : "min-h-8 text-sm",
               active
                 ? "bg-background text-foreground shadow-sm ring-1 ring-foreground/5 dark:bg-card"
                 : "text-muted-foreground hover:text-foreground",
@@ -190,7 +196,7 @@ export function FillEditor({
           min={0}
           max={360}
           step={15}
-          format={(v) => `${v}°`}
+          format={(v, lang) => `${v.toLocaleString(lang)}°`}
           onChange={(rotation) => onChange({ ...fill, rotation })}
         />
       )}
@@ -216,17 +222,22 @@ export function SliderField({
   max: number;
   step?: number;
   onChange: (v: number) => void;
-  format?: (v: number) => string;
+  format?: (v: number, lang: string) => string;
   hint?: string;
 }) {
+  const lang = useLocale();
+  const formatted = format(value, lang);
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between text-xs">
         <span className="text-muted-foreground">{label}</span>
-        <span className="rounded bg-muted px-1.5 py-0.5 font-mono tabular-nums">{format(value)}</span>
+        <span translate="no" className="rounded bg-muted px-1.5 py-0.5 font-mono tabular-nums">{formatted}</span>
       </div>
       <Slider
-        aria-label={label}
+        translate="no"
+        locale={lang}
+        aria-label={t(label)}
+        aria-valuetext={formatted}
         value={value}
         min={min}
         max={max}
@@ -305,7 +316,7 @@ export function OptionTiles<T extends string>({
             )}
           >
             <span className="flex size-10 items-center justify-center text-foreground">{render(o.value)}</span>
-            <span className="truncate">{o.label}</span>
+            <span className="max-w-full wrap-anywhere text-center">{o.label}</span>
           </button>
         );
       })}

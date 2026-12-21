@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +21,7 @@ import {
   CONTENT_TYPE_MAP,
   defaultContents,
   encodeContent,
+  fitDesignName,
   summarizeContent,
   type ContentType,
   type ContentValues,
@@ -38,6 +41,7 @@ import { ContentForm, ContentTypePicker } from "./content-panel";
 import { DesignPanel } from "./design-panel";
 import { PreviewPanel } from "./preview-panel";
 import { SavedDesigns, slug } from "./saved-designs";
+import { errorMessage, message, NamedMessage } from "./messages";
 
 interface Editing {
   id: string;
@@ -45,25 +49,32 @@ interface Editing {
   createdAt: number;
 }
 
-/** Shown (faded) while the form is empty, so the stage is never blank. */
-const PLACEHOLDER_PAYLOAD = "https://example.com";
-
 export function Studio() {
+  useLocale();
+  const exampleUrl = t("https://example.com");
   const [contentType, setContentType] = useState<ContentType>("url");
   const [contents, setContents] = useState(defaultContents);
+  // Keep demo ownership separate from the value. Even a pasted example URL
+  // belongs to the user once they type it or reopen a saved design.
+  const [demoUrl, setDemoUrl] = useState(true);
   const [design, setDesign] = useState<QRDesign>(DEFAULT_DESIGN);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
-  const [saveName, setSaveName] = useState("");
+  const [draftName, setDraftName] = useState<string | null>(null);
   const [verifyResult, setVerifyResult] = useState<{ payload: string; design: QRDesign; ok: boolean } | null>(
     null,
   );
-  const [lastPayload, setLastPayload] = useState<string>(PLACEHOLDER_PAYLOAD);
+  const [lastPayload, setLastPayload] = useState<string>(exampleUrl);
   const studioRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const [previewVisible, setPreviewVisible] = useState(true);
 
-  const values = contents[contentType];
+  const values = useMemo(
+    () => contentType === "url" && demoUrl ? { url: exampleUrl } : contents[contentType],
+    [contentType, contents, demoUrl, exampleUrl],
+  );
+  const summary = summarizeContent(contentType, values, t);
+  const saveName = draftName ?? editing?.name ?? fitDesignName(summary, 60);
   const encoded = useMemo(() => encodeContent(contentType, values), [contentType, values]);
   const matrix = useMemo(
     () => (encoded.payload ? safeMatrixInfo(encoded.payload, design.errorCorrection) : null),
@@ -144,54 +155,63 @@ export function Studio() {
 
   const patchDesign = useCallback((patch: Partial<QRDesign>) => setDesign((d) => ({ ...d, ...patch })), []);
   const applyTpl = useCallback(
-    (t: DesignTemplate) => {
-      setDesign((d) => applyTemplate(d, t));
-      toast.success(`Applied “${t.name}”`);
+    (template: DesignTemplate) => {
+      setDesign((d) => applyTemplate(d, template));
+      toast.success(message(`Applied “${template.name}”`));
     },
     [],
   );
-  const setValues = (v: ContentValues) => setContents((c) => ({ ...c, [contentType]: v }));
+  const setValues = (v: ContentValues) => {
+    if (contentType === "url") setDemoUrl(false);
+    setContents((c) => ({ ...c, [contentType]: v }));
+  };
 
   const scrollToStudio = () => studioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   function openDesign(d: SavedDesign) {
+    if (d.contentType === "url") setDemoUrl(false);
     setContentType(d.contentType);
     setContents((c) => ({ ...c, [d.contentType]: { ...CONTENT_TYPE_MAP[d.contentType].defaults, ...d.content } }));
     setDesign({ ...DEFAULT_DESIGN, ...d.design });
     setEditing({ id: d.id, name: d.name, createdAt: d.createdAt });
     scrollToStudio();
-    toast.info(`Editing “${d.name}”`);
+    toast.info(<NamedMessage text="Editing “{name}”" name={d.name} />);
   }
 
   async function duplicateDesign(d: SavedDesign) {
     const now = Date.now();
-    const copy: SavedDesign = { ...d, id: newId(), name: `${d.name} (copy)`.slice(0, 80), createdAt: now, updatedAt: now };
+    const copyLabel = "{name} (copy)";
+    const available = 80 - t(copyLabel, { name: "" }).length;
+    const name = t(copyLabel, { name: fitDesignName(d.name, available) });
+    const copy: SavedDesign = { ...d, id: newId(), name, createdAt: now, updatedAt: now };
     try {
       upsertDesign(copy);
       openDesign(copy);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't duplicate.");
+      toast.error(errorMessage(e, "Couldn't duplicate."));
     }
   }
 
   function startNew() {
     setEditing(null);
+    setDemoUrl(true);
     setContents(defaultContents());
     setContentType("url");
     setDesign(DEFAULT_DESIGN);
-    toast.info("Started a new design");
+    toast.info(message("Started a new design"));
   }
 
   function openSaveDialog() {
-    setSaveName(editing?.name ?? summarizeContent(contentType, values).slice(0, 60));
+    setDraftName(null);
     setSaveOpen(true);
   }
 
-  async function save(asNew: boolean) {
+  async function save(asNew: boolean, now: number) {
     if (!payload) return;
-    const now = Date.now();
     const id = !asNew && editing ? editing.id : newId();
-    const name = saveName.trim().slice(0, 80) || summarizeContent(contentType, values);
+    const name = fitDesignName(saveName.trim() || summary);
+    // Freeze the chosen example before rendering so a later edit wins the race.
+    if (contentType === "url" && demoUrl) setValues(values);
     try {
       const thumbnail = await renderThumbnail(payload, design);
       upsertDesign({
@@ -206,15 +226,15 @@ export function Studio() {
       });
       setEditing({ id, name, createdAt: !asNew && editing ? editing.createdAt : now });
       setSaveOpen(false);
-      toast.success(asNew || !editing ? "Design saved" : "Changes saved", {
-        description: "Find it under Saved designs.",
+      toast.success(message(asNew || !editing ? "Design saved" : "Changes saved"), {
+        description: message("Find it under Saved designs."),
         action: {
-          label: "View",
+          label: message("View"),
           onClick: () => document.getElementById("saved")?.scrollIntoView({ behavior: "smooth" }),
         },
       });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't save the design.");
+      toast.error(errorMessage(e, "Couldn't save the design."));
     }
   }
 
@@ -279,7 +299,7 @@ export function Studio() {
               matrix={matrix}
               issues={issues}
               verify={verify}
-              fileBase={`qr-${slug(summarizeContent(contentType, values))}`}
+              fileBase={`qr-${slug(summary)}`}
               onPatch={patchDesign}
               onSave={openSaveDialog}
               editingName={editing?.name ?? null}
@@ -299,7 +319,7 @@ export function Studio() {
         <button
           type="button"
           onClick={() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
-          className="fixed right-4 bottom-4 z-40 size-20 overflow-hidden rounded-2xl border bg-white p-1 shadow-2xl ring-1 ring-black/5 transition-transform hover:scale-105 lg:hidden"
+          className="fixed end-4 bottom-4 z-40 size-20 overflow-hidden rounded-2xl border bg-white p-1 shadow-2xl ring-1 ring-black/5 transition-transform hover:scale-105 lg:hidden"
           aria-label="Scroll to preview"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -312,7 +332,7 @@ export function Studio() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              save(false);
+              save(false, Date.now());
             }}
             className="space-y-4"
           >
@@ -324,15 +344,17 @@ export function Studio() {
               <Label htmlFor="save-name">Name</Label>
               <Input
                 id="save-name"
+                dir="auto"
+                translate="no"
                 value={saveName}
-                onChange={(e) => setSaveName(e.target.value)}
+                onChange={(e) => setDraftName(e.target.value)}
                 maxLength={80}
                 autoFocus
               />
             </div>
             <DialogFooter>
               {editing && (
-                <Button type="button" variant="outline" onClick={() => save(true)}>
+                <Button type="button" variant="outline" onClick={() => save(true, Date.now())}>
                   Save as new
                 </Button>
               )}
