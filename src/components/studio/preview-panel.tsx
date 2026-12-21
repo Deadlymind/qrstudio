@@ -145,7 +145,7 @@ export function PreviewPanel({
           </Badge>
           {editingName && (
             <Badge variant="outline" className="max-w-40 truncate text-[10px]">
-              Editing · {editingName}
+              Editing · <bdi translate="no">{editingName}</bdi>
             </Badge>
           )}
         </div>

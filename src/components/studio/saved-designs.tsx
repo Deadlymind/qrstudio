@@ -120,7 +120,7 @@ export function SavedDesigns({
                 </button>
                 <div className="flex items-start gap-2 p-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium" title={d.name}>
+                    <p className="truncate text-sm font-medium" title={d.name} translate="no">
                       {d.name}
                     </p>
                     <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
@@ -198,7 +198,7 @@ export function SavedDesigns({
       <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete “{deleting?.name}”?</DialogTitle>
+            <DialogTitle>Delete “<bdi translate="no">{deleting?.name}</bdi>”?</DialogTitle>
             <DialogDescription>
               This removes the design from this browser. QR codes you already downloaded or printed keep working —
               static codes never expire.

@@ -1,3 +1,4 @@
+import { LanguageMenu } from "../../app/language";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
@@ -38,7 +39,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/75 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 font-heading text-lg font-bold tracking-tight">
+        <Link translate="no" href="/" className="flex items-center gap-2 font-heading text-lg font-bold tracking-tight">
           <LogoMark />
           QRStudio
         </Link>
@@ -57,6 +58,8 @@ export function SiteHeader() {
           <span className="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground sm:flex">
             <ShieldCheck className="size-3.5 text-success" /> 100% in-browser
           </span>
+          <LanguageMenu />
+
           <ThemeToggle />
         </div>
       </div>
@@ -69,7 +72,7 @@ export function SiteFooter() {
     <footer className="mt-24 border-t bg-muted/30">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr]">
         <div className="space-y-3">
-          <Link href="/" className="flex items-center gap-2 font-heading text-lg font-bold">
+          <Link translate="no" href="/" className="flex items-center gap-2 font-heading text-lg font-bold">
             <LogoMark className="size-6" /> QRStudio
           </Link>
           <p className="max-w-sm text-sm text-muted-foreground">
