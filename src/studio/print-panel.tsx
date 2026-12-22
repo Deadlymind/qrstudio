@@ -16,7 +16,7 @@ const kinds: readonly { value: PieceKind; label: string }[] = [
   { value: "stickers", label: "Sticker sheet" },
 ];
 /** An empty sheet, until there is something to show on it. */
-const blank = `<path fill="#fff" d="M20 ${field.height * 0.09}h60v${field.height * 0.82}H20z"/>`;
+const blank = '<path fill="#fff" d="M8.3 7h83.4v118H8.3z"/>';
 const paperOptions = (Object.keys(papers) as Paper[]).map((value) => ({ value, label: value, asIs: value !== "Letter" }));
 /** With an edge, because white stands on white here and black on black at night. */
 const swatch = (ground: string, text: string) => (

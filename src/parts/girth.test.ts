@@ -14,9 +14,10 @@ describe("the room a label needs", () => {
     expect(longestWord([])).toBe(0);
   });
 
-  it("keeps a few Chinese or Japanese characters together, but not a whole line of them", () => {
+  it("keeps a few Chinese or Japanese characters together, and words in katakana whole", () => {
     expect(longestWord(["夕焼け"])).toBe(39);
-    expect(longestWord(["エメラルドミント"])).toBe(78);
+    expect(longestWord(["翡翠色的薄荷糖果"])).toBe(78);
+    expect(longestWord(["エメラルドミント"])).toBe(104);
   });
 
   it("takes accents for nothing", () => {

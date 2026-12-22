@@ -2,6 +2,7 @@
 import { Download } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/i18n";
+import { once } from "@/parts/once";
 import { distanceFor, honest } from "@/qr/distance";
 import type { QRDesign } from "@/qr/design";
 import { frameOutline, marks } from "@/qr/scene";
@@ -47,13 +48,13 @@ export function NoCode() {
 
 function Artefact() {
   useLocale();
-  const { shown, name, doc } = useDesk();
+  const { shown, name } = useDesk();
   const last = useLast(shown);
   if (shown.state === "too-long" || shown.state === "invalid" || !last.code || !last.scene) return <NoCode />;
   return (
     <>
       <CodePicture code={last.code} scene={last.scene} label={t("QR code for {name}", { name })} />
-      {shown.state === "example" ? <p className="example">{doc.type === "url" ? "An example" : "An example, until the fields have something in them"}</p> : null}
+      {shown.state === "example" ? <p className="example">An example</p> : null}
     </>
   );
 }
@@ -63,7 +64,7 @@ export function Bar({ children, label, off, run }: { children: ReactNode; label:
   return (
     <div className="bar-note">
       {children}
-      <button type="button" className="btn" onClick={run} aria-disabled={off} data-user-content="">
+      <button type="button" className="btn" onClick={once(run)} aria-disabled={off} data-user-content="">
         <Download size={20} strokeWidth={2.5} aria-hidden />
         {label}
       </button>
@@ -128,10 +129,14 @@ export function FullScreen() {
     if (open && !element?.open) element?.showModal();
     if (!open && element?.open) element.close();
   }, [open]);
+  // By the time it has closed, another one may have taken its place.
+  const close = () => {
+    if (dialog === "full") setDialog(null);
+  };
   return (
-    <dialog ref={box} className="full" style={{ background: groundOf(doc.design) }} onClose={() => (open ? setDialog(null) : undefined)} onClick={() => setDialog(null)} aria-label="The code in full screen">
+    <dialog ref={box} className="full" style={{ background: groundOf(doc.design) }} onClose={close} onClick={close} aria-label="The code in full screen">
       {open && shown.code && shown.scene ? <CodePicture code={shown.code} scene={shown.scene} label={t("QR code for {name}", { name })} still /> : null}
-      <button type="button" className="btn" autoFocus onClick={() => setDialog(null)}>
+      <button type="button" className="btn" autoFocus onClick={close}>
         Close
       </button>
     </dialog>

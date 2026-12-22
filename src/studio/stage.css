@@ -174,6 +174,10 @@
   flex: none;
   overflow: hidden;
 }
+.sheet,
+.many-one {
+  container-type: size;
+}
 .picture,
 .picture > svg,
 .picture > canvas {
@@ -185,8 +189,15 @@
 .picture > canvas {
   pointer-events: none;
 }
-/* In the middle of its field, which may be higher than the code is wide. */
-.sheet .picture {
+/* In the middle of its field, which may be higher than the code is wide. A label takes its
+   room from the code and never from the empty border, without which nothing reads it. In the
+   bar on phones there is none, so it leaves while the code shrinks. */
+:is(.sheet, .many-one):has(> .example) {
+  --label: max(0px, 36px - var(--p, 0) * 400px);
+}
+:is(.sheet, .many-one) > .picture {
+  inset-block-end: var(--label, 0px);
+  width: min(100cqw, 100cqh - var(--label, 0px));
   height: auto;
   margin: auto;
   aspect-ratio: 1;
@@ -195,12 +206,14 @@
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  padding: 0.45em 1em;
+  height: var(--label);
+  padding-inline: 1em;
+  overflow: hidden;
   background: var(--ink);
   color: var(--yellow);
   font-size: 17px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 36px;
   text-align: center;
 }
 .empty-code {
@@ -329,7 +342,7 @@
 .export-more .btn-text > svg {
   display: none;
 }
-.export-more .btn-text:disabled {
+.export-more .btn-text:is(:disabled, [aria-disabled="true"]) {
   color: var(--quiet);
 }
 @container export (max-width: 400px) {
@@ -421,8 +434,8 @@ progress::-moz-progress-bar {
   .export-here {
     display: none;
   }
-  /* Messages stand over the tool, not over the buttons beside it. */
-  body:has(.desk[data-away]) .k-toasts {
+  /* Messages stand over the tool, not over the buttons beside it. In a window of its own they stand in the middle. */
+  body:has(.desk[data-away]) .k-toasts:not([popover]) {
     inset-inline-end: var(--dock);
   }
 }
@@ -474,10 +487,6 @@ progress::-moz-progress-bar {
   }
   .sheet {
     width: calc(100% - (100% - var(--bar)) * var(--p, 0));
-    height: 100%;
-  }
-  .sheet .picture {
-    width: auto;
     height: 100%;
   }
   .stage-low {
@@ -534,13 +543,14 @@ progress::-moz-progress-bar {
     width: 26px;
     min-height: 22px;
   }
-  [data-moved] .example {
-    display: none;
-  }
   .page-here,
   .export-here {
     display: grid;
     gap: 18px;
+  }
+  /* What stands here is as large as ever, however small the bar has become. */
+  .page-here {
+    --p: 0;
   }
   .export-here {
     margin: 0 var(--edge);

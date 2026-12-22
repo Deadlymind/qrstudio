@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { mimeOf } from "@/draw/canvas";
 import { t } from "@/i18n";
 import { SendMenu } from "@/kit";
+import { once } from "@/parts/once";
 import { pageMarkup } from "@/print/page";
 import { honest } from "@/qr/distance";
 import { useLocale } from "@/use-locale";
@@ -42,7 +43,7 @@ export function PrintExport({ print }: { print: Print }) {
           ? t("The decoder can't read this design.")
           : t("The code is {width} wide on it and reads from about {distance}.", { width: measure(printed.out(wide, units), printed.unit(units)), distance: measure(honest(distance.out(metres, units)), distance.unit(units)) })}
       </p>
-      <button type="button" className="btn export-main" onClick={() => download("pdf")} aria-disabled={!ready} data-user-content="">
+      <button type="button" className="btn export-main" onClick={once(() => download("pdf"))} aria-disabled={!ready} data-user-content="">
         <Download size={22} strokeWidth={2.5} aria-hidden />
         {making ? t("Making the file…") : t("Download {format}", { format: "PDF" })}
       </button>
@@ -55,7 +56,7 @@ export function PrintExport({ print }: { print: Print }) {
         <button type="button" className="btn-text" disabled={!ready} onClick={() => window.print()}>
           Print…
         </button>
-        <button type="button" className="btn-text" disabled={!ready} onClick={() => download("svg")} data-user-content="">
+        <button type="button" className="btn-text" disabled={!ready} onClick={once(() => download("svg"))} data-user-content="">
           {t("Download {format}", { format: "SVG" })}
         </button>
         <SendMenu className="btn-text" like={{ name: "poster.pdf", type: mimeOf.pdf }} make={async () => [await makeFile("pdf")]} disabled={!ready} />

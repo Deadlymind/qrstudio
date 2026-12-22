@@ -1,8 +1,8 @@
 "use client";
-import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { readTable } from "@/files/csv";
 import { t } from "@/i18n";
-import { toast, useDraft } from "@/kit";
+import { edited, toast, useDraft } from "@/kit";
 import { matchColumns, nameColumn, readSheet, rowsOf, sampleTable, type Mapping, type Row, type Sheet } from "@/many/rows";
 import type { ContentType } from "@/qr/content";
 import { versionFor } from "@/qr/encode";
@@ -60,11 +60,20 @@ export function useMany(on: boolean): Many {
     setTaken(table.at);
     lay({ ...sheet, text: table.text, columns: null });
   }
+  const opened = useRef(false);
   const draft = useDraft<Sheet>("table", example ? null : sheet, (stored) => {
     const kept = readSheet(stored);
-    // Whoever has begun already means what they do.
-    if (kept && example) lay(kept);
+    // Whoever has begun already means what they do. What comes after the first one has been asked for.
+    if (kept && (example || opened.current)) lay(kept);
+    opened.current = true;
   });
+  // The table has no part in the undo of the code, so the message that offers its own has to hear of changes.
+  const told = useRef(sheet);
+  useEffect(() => {
+    if (told.current === sheet) return;
+    told.current = sheet;
+    edited();
+  }, [sheet]);
   const later = useDeferredValue(text);
   const read = useMemo(() => readTable(later), [later]);
   // Set by hand, the columns hold as long as the table keeps its headings.

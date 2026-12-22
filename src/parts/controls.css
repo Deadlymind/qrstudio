@@ -136,6 +136,9 @@
   width: auto;
   height: 50px;
 }
+.choices-tiles .choice span {
+  text-wrap: balance;
+}
 
 /* What will come out of the printer, small, on the wall it may hang on. */
 .choices-sheets .choices-row {

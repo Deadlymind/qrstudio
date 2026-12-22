@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { useId } from "react";
 import { t } from "@/i18n";
 import { Fitted } from "@/parts/fitted";
+import { once } from "@/parts/once";
 import { useLocale } from "@/use-locale";
 import { formatNames, useDesk } from "./desk";
 import { ReachLine } from "./reach-line";
@@ -66,7 +67,7 @@ export function Hero() {
         <ReachLine />
         <Warnings />
         <div className="hero-do">
-          <button type="button" className="btn" onClick={download} aria-disabled={!!missing} data-user-content="">
+          <button type="button" className="btn" onClick={once(download)} aria-disabled={!!missing} data-user-content="">
             <Download size={22} strokeWidth={2.5} aria-hidden />
             {making ? t("Making the file…") : t("Download {format}", { format: formatNames[format] })}
           </button>

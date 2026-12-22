@@ -35,6 +35,8 @@ describe("one code for every row", () => {
     const { rows } = make("event", "Title,Start,End\nFair,2027-05-16,\nConcert,2027-05-16 9:30,2027-05-16 11:00");
     expect(rows[0].result.payload).toContain("DTSTART;VALUE=DATE:20270516");
     expect(rows[1].values).toMatchObject({ start: "2027-05-16T09:30", end: "2027-05-16T11:00", allDay: "false" });
+    const german = make("event", "Titel;Start;End\nFlohmarkt;16.5.2027;\nKonzert;16.05.2027 19:30;16.05.2027 21:00");
+    expect(german.rows.map(({ values }) => [values.start, values.end, values.allDay])).toEqual([["2027-05-16T00:00", "2027-05-16T00:00", "true"], ["2027-05-16T19:30", "2027-05-16T21:00", "false"]]);
     expect(make("geo", "Place;Lat;Lng\nBoat;0,5;-1,25").rows[0].result.payload).toBe("geo:0.5,-1.25?q=0.5,-1.25(Boat)");
   });
   it("tells what is wrong with a row and carries on with the others", () => {

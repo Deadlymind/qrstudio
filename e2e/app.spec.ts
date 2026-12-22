@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import jsQR from "jsqr";
 import { samples as posters } from "../src/qr/samples";
-import { samples } from "./samples";
+import { samples, type Sample } from "./samples";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
 type Saved = { name: string; bytes: Buffer };
@@ -80,6 +80,18 @@ const bring = async (page: Page, what: Locator) => {
   await what.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
   await still(page);
 };
+/** Lets a file fall onto the page, as from a folder. */
+const drop = async (page: Page, { name, mimeType, buffer }: Sample) => {
+  const dataTransfer = await page.evaluateHandle(
+    ({ name, type, source }) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([Uint8Array.from(atob(source), (letter) => letter.charCodeAt(0))], name, { type }));
+      return transfer;
+    },
+    { name, type: mimeType, source: buffer.toString("base64") },
+  );
+  await page.dispatchEvent("body", "drop", { dataTransfer });
+};
 const field = (page: Page) => page.getByRole("textbox", { name: "Type a link" });
 /** One of several, by its name. The choice itself is an invisible field over its picture. */
 const choose = (page: Page | Locator, name: string) => page.getByRole("radio", { name, exact: true }).check();
@@ -148,11 +160,15 @@ test("starting anew can be taken back, and what was wiped out stays away", async
   await expect(field(page)).toHaveValue("example.com/soup");
   await expect(page.getByRole("radio", { name: "Dots", exact: true })).toBeChecked();
 
-  // The offer in the message takes back what the message is about, also after something else has changed.
+  // The message offers the same, until something else has changed.
+  const offer = page.locator(".k-toasts").getByRole("button", { name: "Undo" });
   await page.getByRole("button", { name: "New", exact: true }).click();
-  await field(page).fill("example.com/bread");
-  await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+  await offer.click();
   await expect(field(page)).toHaveValue("example.com/soup");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(offer).toBeVisible();
+  await field(page).fill("example.com/bread");
+  await expect(offer).toHaveCount(0);
 
   await page.waitForTimeout(1200);
   await page.getByRole("button", { name: "New", exact: true }).click();
@@ -225,8 +241,11 @@ test("too much content and impossible numbers get an answer, not a broken code",
   await out.getByRole("button", { name: "Download PNG" }).click({ force: true });
   await expect(page.locator(".k-toasts").getByText("Too much content for one QR code")).toBeVisible();
   await shoot(page, "too-long.desktop");
+  await out.getByRole("button", { name: "Full screen" }).click({ force: true });
   await choose(page, "Low");
   await expect(out.locator(".export .note")).toHaveCount(0);
+  // What could not be shown before does not open by itself now.
+  await expect(page.getByRole("dialog", { name: "The code in full screen" })).toBeHidden();
   const file = await saved(page, () => out.getByRole("button", { name: "Download PNG" }).click());
   expect(await read(page, file.bytes)).toBe(text);
 
@@ -275,6 +294,139 @@ test("downloads what is on the screen in five formats", async ({ page }) => {
   const pdf = await saved(page, () => out.getByRole("button", { name: "Download PDF" }).click());
   expect(pdf.name).toBe("example.com-soup.pdf");
   expect(pdf.bytes.toString("latin1")).toContain("/MediaBox [0 0 283.4646 283.4646]");
+
+  // Whoever clicks twice out of habit gets one file.
+  let files = 0;
+  page.on("download", () => (files += 1));
+  await choose(out, "SVG");
+  await out.getByRole("button", { name: "Download SVG" }).dblclick();
+  await page.waitForTimeout(1200);
+  expect(files).toBe(1);
+});
+
+test("fills the screen with the code, but never with an example", async ({ page }) => {
+  await open(page);
+  await choose(page, "Contact");
+  await bring(page, page.locator("#studio"));
+  const button = stage(page).getByRole("button", { name: "Full screen" });
+  const full = page.getByRole("dialog", { name: "The code in full screen" });
+  await button.click({ force: true });
+  await expect(page.locator(".k-toasts").getByText("This is an example. Fill in the fields to make your own.")).toBeVisible();
+  await expect(full).toBeHidden();
+  await page.getByRole("textbox", { name: "First name" }).fill("Minna");
+  await expect(full).toBeHidden();
+  await button.click();
+  await expect(full).toBeVisible();
+  expect(await readScreen(page, full.locator(".picture"))).toContain("Minna");
+  await shoot(page, "full.desktop");
+  await page.keyboard.press("Escape");
+  await expect(full).toBeHidden();
+  await button.click();
+  await full.getByRole("button", { name: "Close" }).click();
+  await expect(full).toBeHidden();
+});
+
+test("every step can be taken back, down to the first one, and made again", async ({ page }) => {
+  await open(page);
+  const tools = page.locator(".tools");
+  const [undo, redo] = ["Undo", "Redo"].map((name) => tools.getByRole("button", { name }));
+  await field(page).fill("example.com/soup");
+  for (const name of ["Ocean", "Liquid", "High"]) await choose(page, name);
+  await stage(page).getByRole("spinbutton", { name: "Printed width in centimetres" }).fill("30");
+  await drop(page, samples.svg());
+  await expect(page.getByText("Logo added", { exact: true })).toBeVisible();
+  await choose(page, "Contact");
+  await page.getByRole("textbox", { name: "First name" }).fill("Minna");
+  await tab(page, "Print").click();
+  await page.getByRole("textbox", { name: "Headline" }).fill("Out of tune?");
+  for (let step = 0; step < 40 && (await undo.isEnabled()); step += 1) await undo.click();
+  await expect(undo).toBeDisabled();
+  await expect(tools.getByRole("button", { name: "New" })).toBeDisabled();
+  await expect(page.getByRole("textbox", { name: "Headline" })).toHaveValue("Scan me");
+  await tab(page, "Code").click();
+  await expect(field(page)).toHaveValue("");
+  expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+  for (let step = 0; step < 40 && (await redo.isEnabled()); step += 1) await redo.click();
+  await expect(redo).toBeDisabled();
+  await expect(page.getByRole("textbox", { name: "First name" })).toHaveValue("Minna");
+  await expect(page.getByRole("button", { name: "Replace" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Liquid", exact: true })).toBeChecked();
+});
+
+test("keeps both versions when two tabs work on different codes", async ({ page, context }) => {
+  await open(page);
+  const other = await context.newPage();
+  await open(other);
+  // What changes in the first second after opening counts as the app's own doing.
+  await other.waitForTimeout(1200);
+  await field(page).fill("example.com/soup");
+  await page.waitForTimeout(1200);
+  await field(other).fill("example.com/bread");
+  await other.waitForTimeout(1200);
+  await other.reload();
+  await settle(other);
+  await expect(field(other)).toHaveValue("example.com/bread");
+  await other.getByRole("button", { name: "Show the other one" }).click();
+  await expect(field(other)).toHaveValue("example.com/soup");
+  await other.getByRole("button", { name: "Switch back" }).click();
+  await expect(field(other)).toHaveValue("example.com/bread");
+  // And both are gone once somebody has cleared them.
+  await other.waitForTimeout(400);
+  await other.goto("/privacy/");
+  await other.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(other.getByText("Right now this browser keeps nothing of yours.")).toBeVisible();
+  await open(other);
+  await expect(field(other)).toHaveValue("");
+});
+
+test("says what is wrong with a file it cannot use", async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  const news = page.locator(".k-toasts");
+  await drop(page, { name: "holiday.png", mimeType: "image/png", buffer: Buffer.from("This is a letter, not a picture.") });
+  await expect(news.getByText("Couldn't read that image.")).toBeVisible();
+  await drop(page, samples.pdf());
+  await expect(news.getByText(/\.pdf is not a file this app can open/)).toBeVisible();
+  // A picture without a code, dropped anywhere, can only be meant as a logo.
+  await drop(page, samples.image());
+  await expect(news.getByText("Logo added", { exact: true })).toBeVisible({ timeout: 20_000 });
+  expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+  // A table with nothing in it leaves an empty table, not a broken page.
+  await drop(page, { name: "empty.csv", mimeType: "text/csv", buffer: Buffer.alloc(0) });
+  await expect(tab(page, "Many")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Your codes will show here, one for every row.").first()).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("stays quick with a table of 2,100 rows", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => {
+    const slow: number[] = [];
+    Object.assign(window, { slow });
+    new PerformanceObserver((list) => slow.push(...list.getEntries().map(({ duration }) => duration))).observe({ type: "longtask", buffered: true });
+  });
+  await open(page);
+  await page.evaluate(() => (window as unknown as { slow: number[] }).slow.splice(0));
+  const signs = Array.from({ length: 2100 }, (_, at) => `Sign ${at + 1},https://example.com/signs/${at + 1}`);
+  await drop(page, { name: "signs.csv", mimeType: "text/csv", buffer: Buffer.from(["Name,Link", ...signs].join("\n")) });
+  const state = page.locator(".many-state");
+  await expect(state).toContainText("Only the first 2,000 rows are used.");
+  await expect(page.getByText(/And 1,?850 more rows, which are not listed here but included\./)).toBeVisible();
+  await expect(state).toContainText("Reading them back:");
+  const out = stage(page);
+  await choose(out, "SVG");
+  await out.getByRole("button", { name: "Download ZIP" }).click();
+  await out.getByRole("button", { name: "Stop" }).click();
+  await expect(out.getByRole("button", { name: "Download ZIP" })).toBeVisible();
+  const began = Date.now();
+  const file = await saved(page, () => out.getByRole("button", { name: "Download ZIP" }).click());
+  const files = unzip(file.bytes);
+  expect(files).toHaveLength(2000);
+  expect(files.at(-1)?.name).toBe("Sign 2000.svg");
+  await shoot(page, "many-rows.desktop");
+  const slow = await page.evaluate(() => (window as unknown as { slow: number[] }).slow);
+  console.log(`2,000 codes as SVG: ${Date.now() - began} ms; tasks over 50 ms: ${slow.length}, the longest ${Math.round(Math.max(0, ...slow))} ms`);
+  expect(Math.max(0, ...slow)).toBeLessThan(1500);
 });
 
 test("tests the code with hard photographs and mends what fails", async ({ page }) => {
@@ -317,6 +469,13 @@ test("prints a poster, a table tent and stickers with your own words", async ({ 
   await still(page);
   await settle(page);
   await shoot(page, "print.desktop");
+  // Emoji come in many colours, the words of a poster in one.
+  await page.getByRole("textbox", { name: "Headline" }).fill("Free coffee ☕ 😀 👋 ❤️");
+  await expect(page.getByRole("img", { name: /^The sheet: Free coffee/ })).toBeVisible();
+  await page.waitForTimeout(600);
+  await shoot(page, "print-emoji.desktop");
+  await page.getByRole("textbox", { name: "Headline" }).fill("Soup of the day");
+  await expect(page.getByRole("img", { name: "The sheet: Soup of the day. It is leek again." })).toBeVisible();
 
   const out = stage(page);
   const poster = await saved(page, () => out.getByRole("button", { name: "Download PDF" }).click());
@@ -395,7 +554,7 @@ test("makes a code for every row of a table", async ({ page }) => {
 test("reads a code from a picture and gives it a new look", async ({ page }) => {
   await open(page);
   await choose(page, "Wi-Fi");
-  await expect(page.getByText("An example, until the fields have something in them")).toBeVisible();
+  await expect(stage(page).getByText("An example", { exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Network name (SSID)" }).fill("Slow but kind");
   await page.getByRole("textbox", { name: "Password" }).fill("please-be-patient");
   const old = await saved(page, () => stage(page).getByRole("button", { name: "Download PNG" }).click());
@@ -408,6 +567,7 @@ test("reads a code from a picture and gives it a new look", async ({ page }) => 
   await expect(page.getByRole("textbox", { name: "Network name (SSID)" })).toHaveValue("Slow but kind");
   // What was said before about starting anew gives way to the news.
   await expect(page.locator(".k-toasts").getByText("Read the code")).toBeVisible();
+  await shoot(page, "read.desktop");
   await expect(page.locator(".k-toasts").getByText("Started a new code")).toHaveCount(0);
   await choose(page, "Sunset");
   expect(await readScreen(page)).toBe("WIFI:T:WPA;S:Slow but kind;P:please-be-patient;;");
@@ -434,6 +594,13 @@ const cramped = (page: Page) =>
     });
   });
 
+/** How many pixels of a code or its empty border lie under the label of an example. */
+const covered = (page: Page) =>
+  page.locator(".sheet").evaluate((sheet) => {
+    const [label, picture] = [".example", ".picture"].map((name) => sheet.querySelector(name)?.getBoundingClientRect());
+    return label && picture ? Math.max(0, Math.round(picture.bottom - label.top)) : 0;
+  });
+
 test("all ten kinds have fields that hold what belongs in them", async ({ page }) => {
   for (const size of ["desktop", "phone"] as const) {
     await open(page, size);
@@ -441,7 +608,12 @@ test("all ten kinds have fields that hold what belongs in them", async ({ page }
       await choose(page, kind);
       expect(await cramped(page), `${kind}, ${size}`).toEqual([]);
       if (kind !== "Contact" && kind !== "Event") continue;
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await still(page);
+      expect(await covered(page), `${kind}, ${size}, large`).toBe(0);
+      if (kind === "Contact") await shoot(page, `example.${size}`);
       await bring(page, page.locator("#studio"));
+      expect(await covered(page), `${kind}, ${size}, small`).toBe(0);
       await shoot(page, `${kind.toLowerCase()}.${size}`);
     }
     expect(await overflow(page)).toEqual([]);

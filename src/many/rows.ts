@@ -95,8 +95,10 @@ function clean(type: ContentType, values: ContentValues): ContentValues {
     out.hidden = String(yes(out.hidden));
   }
   if (type === "event") {
-    const time = (value: string) => value.trim().replace(/^(\d{4}-\d{2}-\d{2})$/, "$1T00:00").replace(/^(\d{4}-\d{2}-\d{2})[ T]+(\d{1,2}:\d{2}).*$/, (_all, date: string, hour: string) => `${date}T${hour.padStart(5, "0")}`);
-    const onlyDays = /^\d{4}-\d{2}-\d{2}$/.test(out.start.trim());
+    // "16.5.2027" is how the other half writes it.
+    const day = (value: string) => value.trim().replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/, (_all, date: string, month: string, year: string) => `${year}-${month.padStart(2, "0")}-${date.padStart(2, "0")}`);
+    const time = (value: string) => day(value).replace(/^(\d{4}-\d{2}-\d{2})$/, "$1T00:00").replace(/^(\d{4}-\d{2}-\d{2})[ T]+(\d{1,2}:\d{2}).*$/, (_all, date: string, hour: string) => `${date}T${hour.padStart(5, "0")}`);
+    const onlyDays = /^\d{4}-\d{2}-\d{2}$/.test(day(out.start));
     out.allDay = String(out.allDay ? yes(out.allDay) : onlyDays);
     out.start = time(out.start);
     out.end = out.end ? time(out.end) : out.start;

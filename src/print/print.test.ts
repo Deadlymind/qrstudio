@@ -4,7 +4,7 @@ import { encode, type Code } from "@/qr/encode";
 import { box, follow, type Outline } from "@/qr/outline";
 import { buildScene } from "@/qr/scene";
 import { finish } from "@/work/steps";
-import { contours } from "./contours";
+import { contours, inkOf } from "./contours";
 import { fitText, joinPieces, piecesOf } from "./fit";
 import { pageToSvg } from "./page";
 import { coloursOf, defaultPiece, flap, layOut, papers, planSheet, printedWidth, stickerPages, type Piece, type Setter } from "./pieces";
@@ -61,6 +61,25 @@ describe("letters", () => {
     expect(shapes).toBe(2);
     const { left, top, right, bottom } = bounds(outline);
     expect([left, top, right, bottom].map(Math.round)).toEqual([1, 1, 11, 11]);
+  });
+  it("turn emoji into a drawing in one colour instead of a blob", () => {
+    // A yellow face with one dark eye, and beside it a black box that stands for a letter.
+    const [width, height] = [80, 40];
+    const data = new Uint8ClampedArray(width * height * 4);
+    const put = (x: number, y: number, colour: number[]) => data.set([...colour, 255], (y * width + x) * 4);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        if (Math.hypot(x - 19.5, y - 19.5) < 16) put(x, y, Math.hypot(x - 19.5, y - 19.5) < 4 ? [47, 47, 47] : [252, 194, 27]);
+        if (x >= 50 && x < 70 && y >= 5 && y < 35) put(x, y, [0, 0, 0]);
+      }
+    }
+    const ink = inkOf(data, width, height, 3);
+    const at = (x: number, y: number) => ink[y * width + x];
+    expect([at(4, 19), at(12, 19), at(19, 19)], "edge, face and eye").toEqual([1, 0, 1]);
+    expect(at(60, 20), "letters stay solid").toBe(1);
+    let shapes = 0;
+    follow(contours(ink, width, height), { move: () => (shapes += 1), line: () => undefined, round: () => undefined, close: () => undefined });
+    expect(shapes, "outside and inside of the edge, the eye, the letter").toBe(4);
   });
 });
 

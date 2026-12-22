@@ -8,6 +8,39 @@ import type { Outline } from "@/qr/outline";
 
 type Point = { x: number; y: number };
 
+const directions = 16;
+
+/**
+ * How much ink each pixel of a drawn line needs, 0 to 1. Letters are drawn in black and
+ * count as they are. Emoji bring their own colours, but words are printed in one: what is
+ * dark in them gets filled, and what is light gets an edge of `rim` pixels.
+ */
+export function inkOf(data: ArrayLike<number>, width: number, height: number, rim: number): Float32Array {
+  const solid = new Float32Array(width * height);
+  const coloured: number[] = [];
+  for (let at = 0; at < solid.length; at += 1) {
+    const there = data[at * 4 + 3];
+    solid[at] = there / 255;
+    if (there > 8 && data[at * 4] + data[at * 4 + 1] + data[at * 4 + 2] > 24) coloured.push(at);
+  }
+  if (!coloured.length) return solid;
+  const around = Array.from({ length: directions }, (_, at) => [Math.round(Math.cos((at * 2 * Math.PI) / directions) * rim), Math.round(Math.sin((at * 2 * Math.PI) / directions) * rim)]);
+  const out = solid.slice();
+  for (const at of coloured) {
+    const x = at % width;
+    const y = (at - x) / width;
+    const light = (0.3 * data[at * 4] + 0.59 * data[at * 4 + 1] + 0.11 * data[at * 4 + 2]) / 255;
+    // The least cover on a circle around the pixel says whether the edge is near.
+    let least = 1;
+    for (const [right, down] of around) {
+      const [column, row] = [x + right, y + down];
+      least = Math.min(least, column < 0 || row < 0 || column >= width || row >= height ? 0 : solid[row * width + column]);
+    }
+    out[at] = solid[at] * Math.max(1 - least, Math.min(1, Math.max(0, (0.6 - light) * 8 + 0.5)));
+  }
+  return out;
+}
+
 /** How far the points of a run stay from the straight line between its ends. */
 function thin(points: readonly Point[], from: number, to: number, tolerance: number, keep: Uint8Array): void {
   const stack: [number, number][] = [[from, to]];

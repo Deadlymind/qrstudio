@@ -9,13 +9,11 @@ const letterWidth = (letter: string): number => {
   return /\p{Lu}/u.test(letter) ? 9 : 7.6;
 };
 
-/** Chinese and Japanese may be broken anywhere, but this many characters should stay together. */
+/** Chinese and Japanese may be broken anywhere, but this many characters should stay together, and so should a word in katakana. */
 const together = 6;
+const parts = (word: string): string[] => (/[\u3040-\u9fff]/.test(word) ? [word.slice(0, together), ...(word.match(/[\u30a0-\u30ff]+/g) ?? [])] : [word]);
 
-const girth = (word: string): number => {
-  const letters = [...word];
-  return (/[\u3040-\u9fff]/.test(word) ? letters.slice(0, together) : letters).reduce((sum, letter) => sum + letterWidth(letter), 0);
-};
+const girth = (word: string): number => [...word].reduce((sum, letter) => sum + letterWidth(letter), 0);
 
 /** About how wide the longest word of some labels is at 13 px. Known before anything is drawn, so nothing has to move afterwards. */
-export const longestWord = (labels: readonly string[]): number => Math.ceil(Math.max(0, ...labels.flatMap((label) => label.split(/[\s-]+/)).map(girth)));
+export const longestWord = (labels: readonly string[]): number => Math.ceil(Math.max(0, ...labels.flatMap((label) => label.split(/[\s-]+/)).flatMap(parts).map(girth)));

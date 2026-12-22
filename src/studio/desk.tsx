@@ -57,6 +57,8 @@ type DeskValue = {
   table: { name: string; text: string; at: number } | null;
   dialog: "saved" | "full" | null;
   setDialog: (dialog: "saved" | "full" | null) => void;
+  /** Shows the code and nothing else, as large as the screen. */
+  enlarge: () => void;
 };
 
 const DeskContext = createContext<DeskValue | null>(null);
@@ -104,12 +106,16 @@ export function Desk({ address, first, children }: { address: string; first: Rea
   const [table, setTable] = useState<DeskValue["table"]>(null);
   const untouched = useMemo(() => isUntouched(doc), [doc]);
 
+  const opened = useRef(false);
   const draft = useDraft<Doc>(
     "studio",
     untouched ? null : doc,
     (stored) => {
+      // What comes later has been asked for: the version of another tab, or the way back from it.
+      if (opened.current) set(readDoc(stored));
       // Whoever types before the draft is there means what they type.
-      if (untouched) reset(readDoc(stored));
+      else if (untouched) reset(readDoc(stored));
+      opened.current = true;
     },
     2,
   );
@@ -174,7 +180,9 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     }
     if (wanted === "logo") return void (await addLogo(file));
     toast.info(t("Looking for a code in the picture…"), { id: "code" });
-    const text = await readPicture(file).catch(() => null);
+    const text = await readPicture(file).catch(() => undefined);
+    // Whatever it calls itself, it is no picture.
+    if (text === undefined) return void toast.error(t("Couldn't read that image."), { id: "code", description: t("Use a PNG, JPG, WebP, GIF or SVG image.") });
     if (text) return takeText(text);
     toast.dismiss("code");
     // A picture without a code that nobody asked to be read can only be meant as a logo.
@@ -296,6 +304,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     table,
     dialog,
     setDialog,
+    enlarge: () => (missing ? void toast.error(missing) : setDialog("full")),
   };
   return (
     <DeskContext value={value}>

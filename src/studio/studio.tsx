@@ -103,7 +103,7 @@ function Workplace() {
 
 function Toolbar() {
   useLocale();
-  const { mode, setMode, undo, redo, canUndo, canRedo, untouched, startNew, dialog, setDialog, download, copyPicture, format, pickCode, pickTable, pickLogo } = useDesk();
+  const { mode, setMode, undo, redo, canUndo, canRedo, untouched, startNew, dialog, setDialog, enlarge, download, copyPicture, format, pickCode, pickTable, pickLogo } = useDesk();
   const { length: saved } = useSavedDesigns();
   const units = useUnits();
   const top = useRef<HTMLDivElement>(null);
@@ -137,7 +137,7 @@ function Toolbar() {
     { id: "undo", title: t("Undo"), group: change, keys: "mod+z", run: undo, when: canUndo },
     { id: "redo", title: t("Redo"), group: change, keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
     ...modes.map(({ id, title }, at) => ({ id: `mode-${id}`, title: t(title), group: view, keys: `alt+${at + 1}`, run: () => go(id) })),
-    { id: "full", title: t("Full screen"), group: view, run: () => setDialog("full") },
+    { id: "full", title: t("Full screen"), group: view, run: enlarge, when: shows },
     { id: "units", title: t(swapTitle(units)), group: view, run: swapUnits },
   ]);
 

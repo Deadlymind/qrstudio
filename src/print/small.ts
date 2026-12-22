@@ -6,8 +6,8 @@ import { flap, layOut, type Piece, type PieceKind, type Setter, type Words } fro
 /** What the three pieces will look like, small enough to choose from: the visitor's own code and words on each. */
 
 /** Each of them is drawn into a field of this size. */
-export const field = { width: 100, height: 104 } as const;
-const edge = 9;
+export const field = { width: 100, height: 132 } as const;
+const edge = 7;
 
 const sheet = (page: Page, id: string) => `<path fill="#fff" d="M0 0h${page.width}v${page.height}H0z"/>${pageMarkup(page, id)}`;
 
@@ -22,9 +22,10 @@ function standing(page: Page, id: string): string {
   const side = (page.height - flap) / 3;
   const front = `matrix(${62 / page.width} ${9 / page.width} ${-9 / side} ${38 / side} 17 32)`;
   return [
+    `<g transform="translate(${field.width / 2} ${field.height / 2}) scale(1.15) translate(-54 -55)">`,
     '<path fill="#16130b" d="M79 41 70 79 91 71z"/><path fill="none" stroke="#fff" stroke-width="1.4" d="M79 41 91 71"/>',
     `<clipPath id="${id}-face"><path d="M0 ${flap + side}h${page.width}v${side}H0z"/></clipPath>`,
-    `<g transform="${front} translate(0 ${-flap - side})"><g clip-path="url(#${id}-face)">${sheet(page, id)}</g></g>`,
+    `<g transform="${front} translate(0 ${-flap - side})"><g clip-path="url(#${id}-face)">${sheet(page, id)}</g></g></g>`,
   ].join("");
 }
 

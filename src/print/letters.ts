@@ -1,7 +1,7 @@
 "use client";
 import { newCanvas } from "@/draw/canvas";
 import { place, type Outline } from "@/qr/outline";
-import { contours } from "./contours";
+import { contours, inkOf } from "./contours";
 import type { Letters, Setter } from "./pieces";
 
 /** Draws a line of text large and follows the edges of what is there. */
@@ -14,9 +14,8 @@ function trace(text: string, em: number, style: string, tight: string, size: Tex
   pen.textBaseline = "alphabetic";
   pen.fillText(text, left, up);
   const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
-  const cover = new Float32Array(canvas.width * canvas.height);
-  for (let at = 0; at < cover.length; at += 1) cover[at] = data[at * 4 + 3] / 255;
-  return place(contours(cover, canvas.width, canvas.height), -left / em, -up / em, 1 / em);
+  const ink = inkOf(data, canvas.width, canvas.height, em * 0.045);
+  return place(contours(ink, canvas.width, canvas.height), -left / em, -up / em, 1 / em);
 }
 
 let probe: CanvasRenderingContext2D | undefined;

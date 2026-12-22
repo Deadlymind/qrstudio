@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { useMemo } from "react";
 import { locale, plural, t } from "@/i18n";
 import { Choices } from "@/parts/controls";
+import { once } from "@/parts/once";
 import { encode } from "@/qr/encode";
 import { buildScene } from "@/qr/scene";
 import { useLocale } from "@/use-locale";
@@ -65,13 +66,13 @@ export function ManyExport({ files }: { files: ManyFiles }) {
           </button>
         </div>
       ) : (
-        <button type="button" className="btn export-main" aria-disabled={none} onClick={zip}>
+        <button type="button" className="btn export-main" aria-disabled={none} onClick={once(zip)}>
           <Download size={22} strokeWidth={2.5} aria-hidden />
           Download ZIP
         </button>
       )}
       <div className="export-more">
-        <button type="button" className="btn-text" disabled={none || !!task} onClick={sheets}>
+        <button type="button" className="btn-text" disabled={none || !!task} onClick={once(sheets)}>
           Download sticker sheet
         </button>
         {none ? null : (
