@@ -29,6 +29,7 @@ export default function Privacy() {
               <ul>
                 <li>The code you are working on, with its logo, so that it is still there when you come back.</li>
                 <li>The table you have put in under Many.</li>
+                <li>If two tabs held different work, the version of the other one, for two weeks.</li>
                 <li>The designs you have saved under a name.</li>
                 <li>Your choice of language, of light or dark, and of centimetres or inches.</li>
                 <li>A copy of the app itself, so that it opens without a connection.</li>

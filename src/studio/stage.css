@@ -161,6 +161,13 @@
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }
+/* One sign is enough. What follows it is the reason. */
+.reach-bad + .warning {
+  padding-inline-start: 50px;
+}
+.reach-bad + .warning > .hazard {
+  display: none;
+}
 .warning .btn-line,
 .warning .btn-text {
   min-height: 40px;
@@ -325,7 +332,7 @@
 .export-main {
   width: 100%;
 }
-.btn[aria-disabled="true"] {
+.btn[aria-disabled="true"]:is(*, :hover, :active) {
   background: transparent;
   color: var(--quiet);
   box-shadow: inset 0 0 0 2px var(--quiet);
@@ -355,12 +362,14 @@
 }
 .progress {
   display: grid;
-  grid-template-columns: 1fr auto auto;
   align-items: center;
   gap: 14px;
   min-height: 52px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+.progress[data-busy] {
+  grid-template-columns: 1fr auto auto;
 }
 progress {
   appearance: none;
@@ -434,8 +443,14 @@ progress::-moz-progress-bar {
   .export-here {
     display: none;
   }
-  /* Messages stand over the tool, not over the buttons beside it. In a window of its own they stand in the middle. */
+  /* Messages stand over the tool, not over the buttons beside it, and at the top of the page between
+     the words of the poster: somebody may be scanning the code. In a window of its own they stand in the middle. */
+  body:has(.desk) .k-toasts:not([popover]) {
+    --k-toast-bottom: calc(var(--poster-low, 0px) + 14px);
+    inset-inline-end: var(--big);
+  }
   body:has(.desk[data-away]) .k-toasts:not([popover]) {
+    --k-toast-bottom: 16px;
     inset-inline-end: var(--dock);
   }
 }
@@ -463,6 +478,10 @@ progress::-moz-progress-bar {
   .hero-top {
     order: 1;
     padding: 4px var(--edge) 16px;
+  }
+  /* On a slow connection the words arrive before the code. Its place is kept, so nothing moves when it comes. */
+  .desk:not(:has(> .stage)) .hero-top {
+    margin-bottom: var(--big);
   }
   .big-field {
     height: 60px;

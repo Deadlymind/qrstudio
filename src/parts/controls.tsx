@@ -164,11 +164,11 @@ export function ColourField({ label, quiet = false, value, onChange }: { label: 
   const wrong = typed !== null && typed.trim() !== "" && !isHex(typed);
   return (
     <div className="colour">
-      <label htmlFor={id} className={quiet ? "unseen" : undefined}>
+      <label id={`${id}-name`} htmlFor={id} className={quiet ? "unseen" : undefined}>
         {label}
       </label>
       <span className="colour-row">
-        <input type="color" aria-labelledby={`${id}-pick`} value={fullHex(value)} onChange={(event) => onChange(event.currentTarget.value)} />
+        <input type="color" aria-labelledby={`${id}-name ${id}-pick`} value={fullHex(value)} onChange={(event) => onChange(event.currentTarget.value)} />
         <span className="unseen" id={`${id}-pick`}>
           Pick a colour
         </span>

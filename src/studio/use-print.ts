@@ -80,7 +80,7 @@ export type Print = {
 /** The finished sheets, made again shortly after anything changes, and the files made of them. */
 export function usePrint(on: boolean): Print {
   useLocale();
-  const { doc, shown, address, name, reach, missing } = useDesk();
+  const { doc, shown, address, name, reach, missing, explain } = useDesk();
   const { type, contents, piece, design } = doc;
   const { scene } = shown;
   const words = wordsFor({ type, contents, piece }, address);
@@ -133,7 +133,7 @@ export function usePrint(on: boolean): Print {
   };
   const download = (format: SheetFormat) => {
     if (making) return;
-    if (missing) return void toast.error(missing);
+    if (missing) return explain();
     setMaking(true);
     makeFile(format)
       .then((file) => save(file, file.name))

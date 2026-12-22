@@ -115,6 +115,16 @@ html[dir="rtl"] .strip-buttons svg {
   max-width: 62%;
 }
 
+/* In windows of these widths whole posters would fill the row exactly, and nothing would show that it goes on. */
+@media (min-width: 1060px) and (max-width: 1130px), (min-width: 1380px) and (max-width: 1500px), (min-width: 1770px) and (max-width: 1850px) {
+  .bills li {
+    width: 310px;
+  }
+  .bill .fitted {
+    max-height: 164px;
+  }
+}
+
 /* Fingers push the row itself. */
 @media (hover: none) {
   .strip-buttons {

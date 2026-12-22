@@ -2,7 +2,7 @@
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { readTable } from "@/files/csv";
 import { t } from "@/i18n";
-import { edited, toast, useDraft } from "@/kit";
+import { toast, useDraft, useHistory, type History } from "@/kit";
 import { matchColumns, nameColumn, readSheet, rowsOf, sampleTable, type Mapping, type Row, type Sheet } from "@/many/rows";
 import type { ContentType } from "@/qr/content";
 import { versionFor } from "@/qr/encode";
@@ -16,7 +16,14 @@ import { useDesk } from "./desk";
 type Verdicts = { look: string; good: ReadonlyMap<string, boolean> };
 const nothing: Verdicts["good"] = new Map();
 
+/** What the buttons for undo and redo need. */
+export type Steps = Pick<History<unknown>, "undo" | "redo" | "canUndo" | "canRedo">;
+
+const trees: Sheet = { text: sampleTable, type: "url", columns: null };
+
 export type Many = {
+  /** The table has steps of its own, apart from those of the code. */
+  steps: Steps;
   text: string;
   setText: (text: string) => void;
   /** Whether the table is still the one that came with the page. */
@@ -45,14 +52,15 @@ export type Many = {
 
 export function useMany(on: boolean): Many {
   const { table, doc } = useDesk();
-  const [sheet, setSheet] = useState<Sheet>({ text: sampleTable, type: "url", columns: null });
+  const steps = useHistory<Sheet>(trees);
+  const { value: sheet, set, reset } = steps;
   const [taken, setTaken] = useState(0);
   const [chosen, choose] = useState(0);
   const [verdicts, setVerdicts] = useState<Verdicts>({ look: "", good: nothing });
   const { text, type, columns } = sheet;
   const example = text === sampleTable;
   const lay = (next: Sheet) => {
-    setSheet(next);
+    set(next);
     choose(0);
   };
   // A table that came in as a file replaces what was in the field.
@@ -63,17 +71,16 @@ export function useMany(on: boolean): Many {
   const opened = useRef(false);
   const draft = useDraft<Sheet>("table", example ? null : sheet, (stored) => {
     const kept = readSheet(stored);
-    // Whoever has begun already means what they do. What comes after the first one has been asked for.
-    if (kept && (example || opened.current)) lay(kept);
+    // What comes after the first one has been asked for. Whoever has begun already means what they do.
+    if (kept && opened.current) lay(kept);
+    else if (kept && example) reset(kept);
     opened.current = true;
   });
-  // The table has no part in the undo of the code, so the message that offers its own has to hear of changes.
-  const told = useRef(sheet);
+  const { ready: looked, savedAt, forget } = draft;
   useEffect(() => {
-    if (told.current === sheet) return;
-    told.current = sheet;
-    edited();
-  }, [sheet]);
+    // A table that has made room for the trees again must not return with the next visit.
+    if (looked && example && savedAt !== null) void forget();
+  }, [looked, example, savedAt, forget]);
   const later = useDeferredValue(text);
   const read = useMemo(() => readTable(later), [later]);
   // Set by hand, the columns hold as long as the table keeps its headings.
@@ -123,13 +130,11 @@ export function useMany(on: boolean): Many {
   }, [on, payloads, look]);
 
   return {
+    steps,
     text,
-    setText: (next) => setSheet((now) => ({ ...now, text: next })),
+    setText: (next) => set((now) => ({ ...now, text: next }), "text"),
     example,
-    showExample: () => {
-      lay({ text: sampleTable, type: "url", columns: null });
-      void draft.forget();
-    },
+    showExample: () => lay(trees),
     empty: () => {
       lay({ ...sheet, text: "" });
       if (!example) toast.info(t("Emptied the table"), { id: "table", action: { label: t("Undo"), onClick: () => lay(sheet) } });
@@ -137,12 +142,12 @@ export function useMany(on: boolean): Many {
       document.getElementById("studio")?.scrollIntoView({ block: "start" });
     },
     type,
-    setType: (next) => setSheet((now) => ({ ...now, type: next })),
+    setType: (next) => set((now) => ({ ...now, type: next })),
     head: read.head,
     mapping,
-    setColumn: (field, column) => setSheet((now) => ({ ...now, columns: { shape, names, mapping: { ...mapping, [field]: column } } })),
+    setColumn: (field, column) => set((now) => ({ ...now, columns: { shape, names, mapping: { ...mapping, [field]: column } } })),
     names,
-    setNames: (column) => setSheet((now) => ({ ...now, columns: { shape, mapping, names: column } })),
+    setNames: (column) => set((now) => ({ ...now, columns: { shape, mapping, names: column } })),
     rows,
     total: read.rows.length,
     ready,

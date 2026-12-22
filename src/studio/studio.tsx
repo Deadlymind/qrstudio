@@ -21,7 +21,7 @@ import { useSavedDesigns } from "./saved";
 import { FullScreen, Stage } from "./stage";
 import { TestPanel } from "./test-panel";
 import { swapTitle, swapUnits, useUnits } from "./units";
-import { useMany } from "./use-many";
+import { useMany, type Steps } from "./use-many";
 import { useManyFiles } from "./use-many-files";
 import { usePrint } from "./use-print";
 import type { Reach } from "./decoder";
@@ -52,7 +52,8 @@ export function Studio({ address, first, children }: { address: string; first: R
 
 function Workplace() {
   useLocale();
-  const { mode } = useDesk();
+  const code = useDesk();
+  const { mode } = code;
   const desk = useRef<HTMLDivElement>(null);
   useDock(desk, mode === "print" || mode === "many");
   const print = usePrint(mode === "print");
@@ -74,7 +75,7 @@ function Workplace() {
         <Stage />
       )}
       <div className="work" id="studio">
-        <Toolbar />
+        <Toolbar steps={mode === "many" ? many.steps : code} />
         <div role="tabpanel" id="mode-panel" aria-labelledby={`mode-${mode}`} className="mode">
           {mode === "code" ? (
             <div className="code-mode">
@@ -101,9 +102,9 @@ function Workplace() {
   );
 }
 
-function Toolbar() {
+function Toolbar({ steps: { undo, redo, canUndo, canRedo } }: { /** What the open tab is about: the code and its prints, or the table. */ steps: Steps }) {
   useLocale();
-  const { mode, setMode, undo, redo, canUndo, canRedo, untouched, startNew, dialog, setDialog, enlarge, download, copyPicture, format, pickCode, pickTable, pickLogo } = useDesk();
+  const { mode, setMode, untouched, startNew, dialog, setDialog, enlarge, download, copyPicture, format, pickCode, pickTable, pickLogo } = useDesk();
   const { length: saved } = useSavedDesigns();
   const units = useUnits();
   const top = useRef<HTMLDivElement>(null);

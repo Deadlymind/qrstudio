@@ -113,6 +113,25 @@ test.describe("before any script has run", () => {
   });
 });
 
+test.describe("without a connection", () => {
+  test.use({ serviceWorkers: "allow" });
+  test("the decoder still looks at the code, and files are still made", async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await open(page);
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+    await context.setOffline(true);
+    await page.reload();
+    await settle(page);
+    await field(page).fill("example.com/soup");
+    await tab(page, "Test").click();
+    await expect(page.getByRole("heading", { name: "All 6 photographs read" })).toBeVisible({ timeout: 40_000 });
+    // What writes PDF is only loaded when somebody asks for one.
+    await choose(stage(page), "PDF");
+    const file = await saved(page, () => stage(page).getByRole("button", { name: "Download PDF" }).click());
+    expect(file.bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  });
+});
+
 test("a link becomes a code with every key, undo takes it back, a reload keeps it", async ({ page }) => {
   const problems = watch(page);
   await open(page);
@@ -311,9 +330,12 @@ test("fills the screen with the code, but never with an example", async ({ page 
   const button = stage(page).getByRole("button", { name: "Full screen" });
   const full = page.getByRole("dialog", { name: "The code in full screen" });
   await button.click({ force: true });
-  await expect(page.locator(".k-toasts").getByText("This is an example. Fill in the fields to make your own.")).toBeVisible();
+  const why = page.locator(".k-toasts").getByText("This is an example. Fill in the fields to make your own.");
+  await expect(why).toBeVisible();
   await expect(full).toBeHidden();
   await page.getByRole("textbox", { name: "First name" }).fill("Minna");
+  // The reason goes as soon as it is none any more, and what could not be opened before stays closed.
+  await expect(why).toHaveCount(0);
   await expect(full).toBeHidden();
   await button.click();
   await expect(full).toBeVisible();
@@ -322,7 +344,7 @@ test("fills the screen with the code, but never with an example", async ({ page 
   await page.keyboard.press("Escape");
   await expect(full).toBeHidden();
   await button.click();
-  await full.getByRole("button", { name: "Close" }).click();
+  await full.locator("> .btn").click();
   await expect(full).toBeHidden();
 });
 
@@ -390,10 +412,14 @@ test("says what is wrong with a file it cannot use", async ({ page }) => {
   // A picture without a code, dropped anywhere, can only be meant as a logo.
   await drop(page, samples.image());
   await expect(news.getByText("Logo added", { exact: true })).toBeVisible({ timeout: 20_000 });
+  // The message stands beside the code: somebody may be scanning it.
   expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+  await shoot(page, "message.desktop");
   // A table with nothing in it leaves an empty table, not a broken page.
   await drop(page, { name: "empty.csv", mimeType: "text/csv", buffer: Buffer.alloc(0) });
   await expect(tab(page, "Many")).toHaveAttribute("aria-selected", "true");
+  await still(page);
+  await expect(page.getByRole("textbox", { name: "Your table" })).toBeInViewport();
   await expect(page.getByText("Your codes will show here, one for every row.").first()).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -416,7 +442,9 @@ test("stays quick with a table of 2,100 rows", async ({ page }) => {
   const out = stage(page);
   await choose(out, "SVG");
   await out.getByRole("button", { name: "Download ZIP" }).click();
-  await out.getByRole("button", { name: "Stop" }).click();
+  // Whoever works with the keys can stop it from where they are.
+  await expect(out.getByRole("button", { name: "Stop" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(out.getByRole("button", { name: "Download ZIP" })).toBeVisible();
   const began = Date.now();
   const file = await saved(page, () => out.getByRole("button", { name: "Download ZIP" }).click());
@@ -549,6 +577,52 @@ test("makes a code for every row of a table", async ({ page }) => {
   await settle(page);
   await tab(page, "Many").click();
   await expect(table).toHaveValue(/Kitchen/);
+});
+
+test("the table has steps of its own", async ({ page }) => {
+  await open(page);
+  await field(page).fill("example.com/soup");
+  await tab(page, "Many").click();
+  const [undo, redo] = ["Undo", "Redo"].map((name) => page.locator(".tools").getByRole("button", { name }));
+  const table = page.getByRole("textbox", { name: "Your table" });
+  const kind = page.getByRole("combobox", { name: "What each code opens" });
+  await expect(undo).toBeDisabled();
+  await table.fill("Name,Link\nKitchen,example.com/kitchen");
+  await kind.selectOption({ label: "Text" });
+  await undo.click();
+  await expect(kind).toHaveValue("url");
+  await undo.click();
+  await expect(table).toHaveValue(/Eaten by the goat/);
+  await expect(undo).toBeDisabled();
+  await redo.click();
+  await expect(table).toHaveValue(/Kitchen/);
+  await undo.click();
+  // What has been taken back does not return with the next visit, and the code has not been touched by any of this.
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await settle(page);
+  await expect(field(page)).toHaveValue("example.com/soup");
+  await expect(table).toHaveValue(/Eaten by the goat/);
+});
+
+test("says what is missing, but scolds nobody early", async ({ page }) => {
+  await open(page);
+  await choose(page, "Wi-Fi");
+  await page.getByRole("textbox", { name: "Network name (SSID)" }).fill("Slow but kind");
+  const words = "Password is required for secured networks.";
+  const [beside, below] = [stage(page).locator(".export .note"), page.locator(".content .error")];
+  await expect(beside).toHaveText(words);
+  await expect(below).toHaveCount(0);
+  const password = page.getByRole("textbox", { name: "Password" });
+  await password.focus();
+  await password.blur();
+  await expect(below).toHaveText(words);
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await bring(page, page.locator("#studio"));
+  await shoot(page, "missing.desktop");
+  await password.fill("please-be-patient");
+  await expect(below).toHaveCount(0);
+  await expect(beside).toHaveCount(0);
 });
 
 test("reads a code from a picture and gives it a new look", async ({ page }) => {

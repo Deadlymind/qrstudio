@@ -14,6 +14,7 @@ import { ask } from "@/work/decoder";
 import { keyOf, useReach, type Reach } from "./decoder";
 import type { SavedDesign } from "./saved";
 import { isUntouched, newDoc, readDoc, show, withLogo, type Doc, type Shown } from "./state";
+import { toTool } from "./to-tool";
 
 export type Mode = "code" | "test" | "print" | "many";
 export type Format = "png" | "svg" | "pdf" | "jpeg" | "webp";
@@ -37,6 +38,8 @@ type DeskValue = {
   setFormat: (format: Format) => void;
   /** Null when a file can be made; otherwise what is missing. */
   missing: string | null;
+  /** Says so to whoever asks for one all the same. */
+  explain: () => void;
   making: boolean;
   makeFile: (format: Format) => Promise<File>;
   download: () => void;
@@ -161,6 +164,8 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     const before = latest.current;
     fill(found.type, found.values);
     setMode("code");
+    // A link or a text also stands in the big field at the top.
+    if (window.scrollY > 200 || (found.type !== "url" && found.type !== "text")) toTool();
     toast.success(t("Read the code"), {
       id: "code",
       description: found.exact ? t("Its content is in the fields. Give it a new look, the content stays the same.") : t("Its content is in the fields. The new code says the same in slightly different characters."),
@@ -176,6 +181,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
       if (file.size > 5e6) return void toast.error(t("That table is larger than {size} MB.", { size: 5 }));
       setTable({ name: file.name, text: textOf(await file.arrayBuffer()), at: Date.now() });
       setMode("many");
+      toTool();
       return;
     }
     if (wanted === "logo") return void (await addLogo(file));
@@ -207,6 +213,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
   /* ------------------------------- files out ------------------------------ */
 
   const { scene, state } = shown;
+  const [wrong] = Object.values(shown.result.errors);
   const missing =
     state === "ready" || state === "own"
       ? null
@@ -214,7 +221,13 @@ export function Desk({ address, first, children }: { address: string; first: Rea
         ? t("This is an example. Fill in the fields to make your own.")
         : state === "too-long"
           ? t("Too much content for one QR code")
-          : t("Fix the highlighted fields");
+          : t(wrong ?? "Fix the highlighted fields");
+
+  const explain = () => {
+    if (missing) (state === "example" ? toast.info : toast.error)(missing, { id: "missing" });
+  };
+  // What it said is not true any more.
+  useEffect(() => toast.dismiss("missing"), [missing]);
 
   const makeFile = async (wanted: Format): Promise<File> => {
     if (!scene || missing) throw new Error(missing ?? "");
@@ -236,7 +249,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
 
   const download = () => {
     if (making) return;
-    if (missing) return void toast.error(missing);
+    if (missing) return explain();
     setMaking(true);
     makeFile(format)
       .then((file) => save(file, file.name))
@@ -245,7 +258,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
   };
 
   const copyPicture = () => {
-    if (missing) return void toast.error(missing);
+    if (missing) return explain();
     // The clipboard only takes PNG, and wants the promise during the click.
     void copy(
       makeFile("png").then((file) => file.slice(0, file.size, "image/png")),
@@ -285,6 +298,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     format,
     setFormat,
     missing,
+    explain,
     making,
     makeFile,
     download,
@@ -304,7 +318,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     table,
     dialog,
     setDialog,
-    enlarge: () => (missing ? void toast.error(missing) : setDialog("full")),
+    enlarge: () => (missing ? explain() : setDialog("full")),
   };
   return (
     <DeskContext value={value}>

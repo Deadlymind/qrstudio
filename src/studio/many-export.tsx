@@ -57,20 +57,19 @@ export function ManyExport({ files }: { files: ManyFiles }) {
         ]}
         onChange={setFormat}
       />
-      {task ? (
-        <div className="progress">
-          <progress max={task.all} value={task.done} aria-label="Progress" />
-          <span data-user-content="">{t("{done} of {all}", { done: task.done.toLocaleString(locale()), all: task.all.toLocaleString(locale()) })}</span>
-          <button type="button" className="btn-line" onClick={stop}>
-            Stop
-          </button>
-        </div>
-      ) : (
-        <button type="button" className="btn export-main" aria-disabled={none} onClick={once(zip)}>
-          <Download size={22} strokeWidth={2.5} aria-hidden />
-          Download ZIP
+      <div className="progress" data-busy={task ? "" : undefined}>
+        {task ? (
+          <>
+            <progress max={task.all} value={task.done} aria-label="Progress" />
+            <span data-user-content="">{t("{done} of {all}", { done: task.done.toLocaleString(locale()), all: task.all.toLocaleString(locale()) })}</span>
+          </>
+        ) : null}
+        {/* The same button starts and stops, so that whoever uses the keys keeps their place. */}
+        <button type="button" className={task ? "btn-line" : "btn export-main"} aria-disabled={!task && none} onClick={once(task ? stop : zip)}>
+          {task ? null : <Download size={22} strokeWidth={2.5} aria-hidden />}
+          {task ? "Stop" : "Download ZIP"}
         </button>
-      )}
+      </div>
       <div className="export-more">
         <button type="button" className="btn-text" disabled={none || !!task} onClick={once(sheets)}>
           Download sticker sheet

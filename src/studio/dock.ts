@@ -16,6 +16,9 @@ import { type RefObject, useEffect } from "react";
  * data-moved   the code has begun to shrink
  * data-away    the words of the poster have made room for the ones beside the tool
  *
+ * And this on the page, for the messages, which stand outside the desk:
+ * --poster-low   wide windows: how high above the lower edge the last words of the poster begin
+ *
  * `page`: what hangs there is a sheet of paper or stands on one. It may be higher than
  * wide, so its field takes all the room above the buttons.
  */
@@ -27,6 +30,7 @@ export function useDock(desk: RefObject<HTMLDivElement | null>, page: boolean): 
     if (!root || !hero || !above || !below || !stage || !sheet || !side) return;
     const wide = matchMedia("(min-width: 960px)");
     const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const onPage = document.documentElement.style;
     let frame = 0;
     let big = 0;
     let small = 0;
@@ -72,6 +76,7 @@ export function useDock(desk: RefObject<HTMLDivElement | null>, page: boolean): 
         top = root.getBoundingClientRect().top + scrolled;
         room = hero.offsetHeight;
         low = side.offsetHeight;
+        onPage.setProperty("--poster-low", `${Math.max(0, Math.round(window.innerHeight - below.getBoundingClientRect().top - scrolled))}px`);
       } else {
         big = sheet.offsetHeight;
         small = Number.parseFloat(getComputedStyle(root).getPropertyValue("--bar")) || 100;
@@ -112,6 +117,7 @@ export function useDock(desk: RefObject<HTMLDivElement | null>, page: boolean): 
       window.removeEventListener("scroll", scrolled);
       window.removeEventListener("resize", resized);
       still.removeEventListener("change", measure);
+      onPage.removeProperty("--poster-low");
     };
   }, [desk, page]);
 }

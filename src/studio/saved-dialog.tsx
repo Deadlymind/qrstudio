@@ -290,6 +290,7 @@ function Entry({
             Delete
           </button>
         </div>
+        {scene ? null : <p className="note">This design&apos;s content is incomplete. Open it to fix.</p>}
         <Told news={news} at={entry.id} />
       </div>
     </li>

@@ -57,16 +57,19 @@ export function ContentPanel() {
   );
 }
 
-function Field({ field, value, error, allDay, onChange }: { field: FieldDef; value: string; error?: string; allDay: boolean; onChange: (value: string) => void }) {
+function Field({ field, value, error: wrong, allDay, onChange }: { field: FieldDef; value: string; error?: string; allDay: boolean; onChange: (value: string) => void }) {
   const id = useId();
   const [shown, setShown] = useState(false);
+  // Nobody is told off for a field they have not come to yet, or are still writing in for the first time.
+  const [left, setLeft] = useState(!!value);
+  const error = left ? wrong : undefined;
   const { kind, label, hint, placeholder, required, options, maxLength, half } = field;
   if (kind === "checkbox") return <Tick label={label} checked={value === "true"} onChange={(checked) => onChange(String(checked))} />;
   const described = [error ? `${id}-error` : "", hint ? `${id}-hint` : ""].filter(Boolean).join(" ") || undefined;
   const common = { id, "aria-invalid": error ? true : undefined, "aria-describedby": described, "aria-required": required || undefined } as const;
   const days = allDay && kind === "datetime-local";
   return (
-    <div className={half ? (kind === "number" ? "field field-short" : "field field-half") : "field"}>
+    <div className={half ? (kind === "number" ? "field field-short" : "field field-half") : "field"} onBlur={() => setLeft(true)}>
       <label htmlFor={id}>{label}</label>
       {kind === "textarea" ? (
         <textarea {...common} rows={field.key === "text" ? 5 : 3} value={value} placeholder={placeholder} maxLength={maxLength} dir="auto" onChange={(event) => onChange(event.currentTarget.value)} />

@@ -45,7 +45,8 @@ async function here(lane: string, ticket: number, job: Job): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve));
     return listeners.get(lane)?.ticket === ticket;
   };
-  await perform(job, (news) => deliver({ lane, ticket, news }), alive);
+  // What fails here ends as it does in the worker: without a result, but not without an answer.
+  await perform(job, (news) => deliver({ lane, ticket, news }), alive).catch(() => deliver({ lane, ticket, news: { kind: "done" } }));
 }
 
 /** Asks the decoder; the returned function takes the question back. */
