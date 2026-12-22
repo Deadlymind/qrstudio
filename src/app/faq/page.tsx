@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { encodeContent } from "@/qr/content";
 import { DEFAULT_DESIGN } from "@/qr/design";
-import { widthFor } from "@/qr/distance";
+import { finest, widthFor } from "@/qr/distance";
 import { fewestPixels } from "@/qr/reach";
 import { sampleOf } from "@/qr/samples";
 import { subjectOf } from "@/qr/subject";
@@ -19,8 +19,6 @@ export const metadata: Metadata = {
 };
 
 const distances = [0.3, 1, 3, 10] as const;
-/** Finer than this no office printer gets the squares: 0.35 mm each. */
-const finest = 0.35;
 
 const payload = (type: Parameters<typeof sampleOf>[0]) => encodeContent(type, sampleOf(type).values).payload ?? "";
 const contents: readonly { label: string; content: string }[] = [

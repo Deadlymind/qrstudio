@@ -178,9 +178,11 @@ function Toolbar({ steps: { undo, redo, canUndo, canRedo } }: { /** What the ope
         </button>
         <button type="button" className="icon-button" aria-label="New" title="New" disabled={untouched} onClick={startNew}>
           <FilePlus2 size={22} strokeWidth={2.25} aria-hidden />
+          <span className="tool-word">New</span>
         </button>
         <button type="button" className="icon-button" aria-label="Saved designs" title="Saved designs" onClick={() => setDialog("saved")}>
           <Bookmark size={22} strokeWidth={2.25} aria-hidden />
+          <span className="tool-word">Saved</span>
           {saved ? (
             <span className="count" data-user-content="">
               {saved}

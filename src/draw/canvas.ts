@@ -1,8 +1,10 @@
 "use client";
-import { gradientLine, type Scene } from "@/qr/scene";
+import { picture } from "@/kit";
 import type { Fill } from "@/qr/design";
+import { follow, onPixels, type Outline } from "@/qr/outline";
 import type { Picture } from "@/qr/raster";
-import { pathData, sceneToSvg } from "@/qr/svg";
+import { gradientLine, type Scene } from "@/qr/scene";
+import { sceneToSvg } from "@/qr/svg";
 
 /** Drawing codes in the browser: on canvases, and into picture files. */
 
@@ -21,9 +23,25 @@ function paint(pen: Pen, fill: Fill, size: number): string | CanvasGradient {
   return gradient;
 }
 
+/** How far a curve bends towards its corner to pass for a quarter of a circle. */
+const bow = 0.5523;
+
+function pathOf(outline: Outline, at: (value: number) => number): Path2D {
+  const path = new Path2D();
+  follow(outline, {
+    move: (x, y) => path.moveTo(at(x), at(y)),
+    line: (x, y) => path.lineTo(at(x), at(y)),
+    round: (cx, cy, x, y, fromX, fromY) => {
+      const [ax, ay, bx, by, px, py] = [at(fromX), at(fromY), at(x), at(y), at(cx), at(cy)];
+      path.bezierCurveTo(ax + (px - ax) * bow, ay + (py - ay) * bow, bx + (px - bx) * bow, by + (py - by) * bow, bx, by);
+    },
+    close: () => path.closePath(),
+  });
+  return path;
+}
+
 /** Fills a square of `side` pixels at the pen's origin with the code. */
 export function drawScene(pen: Pen, scene: Scene, side: number, logo: CanvasImageSource | null, paper: string | null = null): void {
-  const { size } = scene;
   pen.save();
   if (paper) {
     pen.fillStyle = paper;
@@ -33,19 +51,15 @@ export function drawScene(pen: Pen, scene: Scene, side: number, logo: CanvasImag
     pen.fillStyle = paint(pen, scene.ground, side);
     pen.fillRect(0, 0, side, side);
   }
-  // Whole pixels per module keep every edge sharp; what is left over goes to the quiet zone.
-  const whole = Math.floor(side / size);
-  const scale = whole >= 2 ? whole : side / size;
-  const rest = whole >= 2 ? Math.floor((side - whole * size) / 2) : 0;
-  pen.translate(rest, rest);
-  pen.scale(scale, scale);
+  const at = onPixels(scene.size, side);
   for (const { outline, fill } of scene.layers) {
-    pen.fillStyle = paint(pen, fill, size);
-    pen.fill(new Path2D(pathData(outline)));
+    pen.fillStyle = paint(pen, fill, side);
+    pen.fill(pathOf(outline, at));
   }
   if (scene.logo && logo) {
+    const scale = side / scene.size;
     pen.imageSmoothingQuality = "high";
-    pen.drawImage(logo, scene.logo.x, scene.logo.y, scene.logo.width, scene.logo.height);
+    pen.drawImage(logo, scene.logo.x * scale, scene.logo.y * scale, scene.logo.width * scale, scene.logo.height * scale);
   }
   pen.restore();
 }
@@ -110,39 +124,18 @@ export const mimeOf = { png: "image/png", jpeg: "image/jpeg", webp: "image/webp"
 
 export class FormatError extends Error {}
 
-async function toBlob(canvas: HTMLCanvasElement, format: PictureFormat): Promise<Blob> {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mimeOf[format], 0.95));
-  if (!blob) throw new Error("The picture is too large for this browser.");
-  // Browsers that cannot write a format silently make a PNG instead.
-  if (blob.type !== mimeOf[format]) throw new FormatError(format);
-  return blob;
-}
-
-/** Tells programs how large the picture is meant to be printed. */
-async function withPrintSize(png: Blob, side: number, width: number): Promise<Blob> {
-  const { crc32 } = await import("@/files/zip");
-  const bytes = new Uint8Array(await png.arrayBuffer());
-  const perMetre = Math.round(side / width);
-  const chunk = new Uint8Array(21);
-  const view = new DataView(chunk.buffer);
-  view.setUint32(0, 9);
-  chunk.set([112, 72, 89, 115], 4); // pHYs
-  view.setUint32(8, perMetre);
-  view.setUint32(12, perMetre);
-  chunk[16] = 1;
-  view.setUint32(17, crc32(chunk.subarray(4, 17)));
-  // Right behind the header, which is always 33 bytes long.
-  return new Blob([bytes.subarray(0, 33), chunk, bytes.subarray(33)], { type: png.type });
-}
-
 /** `width` is the printed width in metres. */
 export async function scenePicture(scene: Scene, format: PictureFormat, side: number, width?: number): Promise<Blob> {
   const { canvas, pen } = newCanvas(side, side);
   // A JPEG has no see-through parts; they would turn black.
   drawScene(pen, scene, side, scene.logo ? await logoImage(scene.logo.src) : null, format === "jpeg" ? "#ffffff" : null);
-  const blob = await toBlob(canvas, format);
+  const blob = await picture(canvas, mimeOf[format], 0.95);
   canvas.width = canvas.height = 0;
-  return format === "png" && width ? withPrintSize(blob, side, width) : blob;
+  // Browsers that cannot write a format silently make a PNG instead.
+  if (blob.type !== mimeOf[format]) throw new FormatError(format);
+  if (!width) return blob;
+  const { withDensity } = await import("@/files/density");
+  return new Blob([withDensity(new Uint8Array(await blob.arrayBuffer()), side, width)], { type: blob.type });
 }
 
 export const sceneSvgFile = (scene: Scene, side: number, title: string): Blob => new Blob([sceneToSvg(scene, String(side), title)], { type: mimeOf.svg });

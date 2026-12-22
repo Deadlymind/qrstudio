@@ -3,6 +3,7 @@ import { useId } from "react";
 import { plural, t } from "@/i18n";
 import { Choices, Slide, type Option } from "@/parts/controls";
 import { ECC_LEVELS } from "@/qr/design";
+import { roomForLogo } from "@/qr/scene";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
 import { setUnits, useUnits, type Units } from "./units";
@@ -22,6 +23,9 @@ export function DetailsPanel() {
   const { code } = shown;
   const levels = ECC_LEVELS.map(({ value, label }) => ({ value, label }));
   const { recovery } = ECC_LEVELS.find(({ value }) => value === design.errorCorrection) ?? ECC_LEVELS[1];
+  const room = code && roomForLogo(code, design);
+  // What a logo hides has to be repaired as well.
+  const spare = room ? Math.floor((1 - room.worst / room.repairs) * recovery * 100) : Math.round(recovery * 100);
   const bytes = new TextEncoder().encode(shown.content).length;
   return (
     <section className="panel details" aria-labelledby="details-title">
@@ -29,7 +33,9 @@ export function DetailsPanel() {
       <div>
         <Choices legend="Error correction" describedBy={note} value={design.errorCorrection} options={levels} onChange={(errorCorrection) => restyle({ errorCorrection }, "level")} />
         <p className="note" id={note} data-user-content="">
-          {t("Still reads with up to {percent}% of it damaged. More repair makes a finer pattern.", { percent: Math.round(recovery * 100) })}
+          {room
+            ? t("Besides what the logo hides, up to {percent}% of it can be damaged and it still reads. More repair makes a finer pattern.", { percent: spare })
+            : t("Still reads with up to {percent}% of it damaged. More repair makes a finer pattern.", { percent: spare })}
         </p>
       </div>
       <Slide label="Quiet zone" min={0} max={10} value={design.quietZone} onChange={(quietZone) => restyle({ quietZone }, "quiet zone")} note="The empty border by which scanners find the code. The standard asks for 4 squares." />

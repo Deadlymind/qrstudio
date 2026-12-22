@@ -1,7 +1,6 @@
 import { follow, type Outline } from "./outline";
-import { gradientLine, type Scene } from "./scene";
-import type { Fill } from "./design";
-import { parseHex } from "./colour";
+import type { Scene } from "./scene";
+import { colourAt } from "./colour";
 
 /**
  * Draws a scene into pixels without a canvas, so that the scan test gives the same
@@ -84,25 +83,6 @@ function cover(outline: Outline, scale: number, width: number, height: number): 
     close: () => to(startX, startY),
   });
   return { buffer, stride };
-}
-
-/** The colour of a fill at a place of the scene. */
-function colourAt(fill: Fill, size: number): (x: number, y: number, out: number[]) => void {
-  const a = parseHex(fill.color);
-  if (fill.mode === "solid") {
-    return (_x, _y, out) => {
-      [out[0], out[1], out[2]] = a;
-    };
-  }
-  const b = parseHex(fill.color2);
-  const mix = (share: number, out: number[]) => {
-    const part = Math.min(1, Math.max(0, share));
-    for (let at = 0; at < 3; at += 1) out[at] = a[at] + (b[at] - a[at]) * part;
-  };
-  if (fill.mode === "radial") return (x, y, out) => mix(Math.hypot(x - size / 2, y - size / 2) / (size / 2), out);
-  const { x1, y1, x2, y2 } = gradientLine(fill.rotation, size);
-  const length = (x2 - x1) ** 2 + (y2 - y1) ** 2;
-  return (x, y, out) => mix(((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / length, out);
 }
 
 /** `scale` is pixels per module; a scene without a ground is laid on white, as paper would be. */

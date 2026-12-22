@@ -1,8 +1,9 @@
 "use client";
-import { Moon, Sun } from "lucide-react";
+import { Menu, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
 import { LanguageMenu } from "@/app/language";
 import { LoadoutButton } from "@/kit";
 import { pages } from "./site";
@@ -11,6 +12,8 @@ import "./chrome.css";
 export function Header() {
   const path = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
+  const menu = useRef<HTMLElement>(null);
+  const here = path.replace(/\/?$/, "/");
   return (
     <header className="top">
       <a className="skip" href="#main">
@@ -22,16 +25,22 @@ export function Header() {
           <img src="/icon.svg" alt="" width={34} height={34} />
           <span>QRStudio</span>
         </Link>
-        <nav aria-label="Main">
-          <Link href="/faq/" aria-current={path.startsWith("/faq") ? "page" : undefined}>
-            {pages[1].title}
-          </Link>
+        {/* One name in the row; on phones all of them, behind a button. */}
+        <nav ref={menu} id="pages" popover="auto" className="top-pages" aria-label="Main">
+          {pages.map(({ href, title }) => (
+            <Link key={href} href={href} aria-current={here === href ? "page" : undefined} onClick={() => menu.current?.matches(":popover-open") && menu.current.hidePopover()}>
+              {title}
+            </Link>
+          ))}
         </nav>
         <div className="top-tools">
           <LanguageMenu />
           <button type="button" className="theme" aria-label="Change between light and dark" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
             <Sun className="sun" size={21} strokeWidth={2.25} aria-hidden />
             <Moon className="moon" size={21} strokeWidth={2.25} aria-hidden />
+          </button>
+          <button type="button" className="top-menu" popoverTarget="pages" aria-label="Open menu">
+            <Menu size={23} strokeWidth={2.25} aria-hidden />
           </button>
           <LoadoutButton />
         </div>

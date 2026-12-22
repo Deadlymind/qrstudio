@@ -21,7 +21,7 @@ export function PagePicture({ print }: { print: Print }) {
   // On the screen the paper has to be drawn as well.
   const markup = useMemo(() => (page ? { __html: `<path fill="#fff" d="M0 0h${page.width}v${page.height}H0z"/>${pageMarkup(page, "sheet")}` } : null), [page]);
   if (!shown.scene) return <NoCode />;
-  if (!page || !markup) return <p className="page-wait">{print.pages ? "This browser can't draw the sheet." : "Setting the words…"}</p>;
+  if (!page || !markup) return <p className="page-wait">{print.pages ? "This browser can't draw the sheet." : "Drawing the sheet…"}</p>;
   return <svg className="page" viewBox={`0 0 ${page.width} ${page.height}`} role="img" aria-label={t("The sheet: {words}", { words: [print.words.headline, print.words.line].filter(Boolean).join(". ") })} dangerouslySetInnerHTML={markup} />;
 }
 
@@ -41,7 +41,7 @@ export function PrintExport({ print }: { print: Print }) {
       <p className="reach" data-user-content="">
         {metres === null
           ? t("The decoder can't read this design.")
-          : t("The code is {width} wide on it and reads from about {distance}.", { width: measure(printed.out(wide, units), printed.unit(units)), distance: measure(honest(distance.out(metres, units)), distance.unit(units)) })}
+          : t("On the sheet the code is {width} wide and reads from about {distance}.", { width: measure(printed.out(wide, units), printed.unit(units)), distance: measure(honest(distance.out(metres, units)), distance.unit(units)) })}
       </p>
       <button type="button" className="btn export-main" onClick={once(() => download("pdf"))} aria-disabled={!ready} data-user-content="">
         <Download size={22} strokeWidth={2.5} aria-hidden />

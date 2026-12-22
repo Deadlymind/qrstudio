@@ -1,4 +1,5 @@
 import { CONTENT_TYPE_MAP, encodeContent, type ContentType, type ContentValues } from "./content";
+import { clockHere, clockText, exists, momentHere, momentIn } from "./moment";
 
 /**
  * The way back: from what a decoder read to the kind of content and its fields.
@@ -104,21 +105,21 @@ function readCard(text: string): ContentValues | null {
   return values.firstName || values.lastName || values.org ? values : null;
 }
 
-const two = (value: number) => String(value).padStart(2, "0");
 /** A calendar time as the value of a date and time field, in the time zone of this device. */
-function localTime(value: string): string | null {
+function localTime(value: string, zone: string | undefined): string | null {
   const found = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z?)$/.exec(value.trim());
   if (!found) return null;
   const [year, month, day, hour, minute, second] = found.slice(1, 7).map((part) => Number(part ?? 0));
-  const time = found[7] ? new Date(Date.UTC(year, month - 1, day, hour, minute, second || 0)) : new Date(year, month - 1, day, hour, minute, second || 0);
-  if (Number.isNaN(time.getTime())) return null;
-  return `${String(time.getFullYear()).padStart(4, "0")}-${two(time.getMonth() + 1)}-${two(time.getDate())}T${two(time.getHours())}:${two(time.getMinutes())}`;
+  const clock = { year, month, day, hour, minute, second };
+  if (!exists(clock)) return null;
+  // Without a zone the event is meant for the clocks of whoever reads it.
+  const time = found[7] ? momentIn("UTC", clock) : zone ? momentIn(zone, clock) : momentHere(clock);
+  return time && clockText(clockHere(time));
 }
 function day(value: string, shift: number): string | null {
   const found = /^(\d{4})(\d{2})(\d{2})$/.exec(value.trim());
   if (!found) return null;
-  const time = new Date(Date.UTC(Number(found[1]), Number(found[2]) - 1, Number(found[3]) + shift));
-  return `${String(time.getUTCFullYear()).padStart(4, "0")}-${two(time.getUTCMonth() + 1)}-${two(time.getUTCDate())}`;
+  return new Date(Date.UTC(Number(found[1]), Number(found[2]) - 1, Number(found[3]) + shift)).toISOString().slice(0, 10);
 }
 
 function readEvent(text: string): ContentValues | null {
@@ -128,8 +129,10 @@ function readEvent(text: string): ContentValues | null {
   let start = "";
   let end = "";
   let allDay = false;
-  for (const { name, value } of lines(body)) {
+  const zones: Record<string, string | undefined> = {};
+  for (const { name, params, value } of lines(body)) {
     const plain = unescaped(value.trim());
+    zones[name] = /(?:^|;)TZID="?([^;"]+)/.exec(params)?.[1];
     if (["BEGIN", "END", "UID", "DTSTAMP", "CREATED", "SEQUENCE", "STATUS", "TRANSP"].includes(name)) continue;
     if (name === "SUMMARY") values.title = plain;
     else if (name === "LOCATION") values.location = plain;
@@ -140,9 +143,9 @@ function readEvent(text: string): ContentValues | null {
     } else if (name === "DTEND") end = value.trim();
     else return null; // repeats, alarms
   }
-  const from = allDay ? day(start, 0) : localTime(start);
+  const from = allDay ? day(start, 0) : localTime(start, zones.DTSTART);
   // The end of an all-day event is the first day it is over.
-  const to = end ? (allDay ? day(end, -1) : localTime(end)) : from;
+  const to = end ? (allDay ? day(end, -1) : localTime(end, zones.DTEND)) : from;
   if (!from || !to || !values.title) return null;
   return { ...values, start: allDay ? `${from}T00:00` : from, end: allDay ? `${to}T00:00` : to, allDay: String(allDay) };
 }
@@ -150,7 +153,9 @@ function readEvent(text: string): ContentValues | null {
 function guess(text: string): { type: ContentType; values: ContentValues } | null {
   if (/^wifi:/i.test(text)) {
     const found = Object.fromEntries(fields(text.slice(5)));
-    if (!found.S) return null;
+    if (!found.S || Object.keys(found).some((key) => !["T", "S", "P", "H"].includes(key))) return null;
+    // A password without a kind of security: whatever is meant, an open network is not.
+    if (!found.T && found.P) return null;
     const security = (found.T ?? "nopass").toUpperCase();
     if (!["WPA", "WPA2", "WPA3", "SAE", "WEP", "NOPASS", ""].includes(security)) return null;
     return {
@@ -169,18 +174,21 @@ function guess(text: string): { type: ContentType; values: ContentValues } | nul
   if (mail) {
     const more = query(mail[2] ?? "");
     const to = decoded(mail[1]);
-    return more && to && Object.keys(more).every((key) => ["subject", "body"].includes(key)) ? { type: "email", values: { to, subject: more.subject ?? "", body: more.body ?? "" } } : null;
+    return more && to && Object.keys(more).every((key) => ["subject", "body"].includes(key)) ? { type: "email", values: { to, subject: more.subject ?? "", body: (more.body ?? "").replace(/\r\n/g, "\n") } } : null;
   }
   if (/^matmsg:/i.test(text)) {
     const found = Object.fromEntries(fields(text.slice(7)));
-    return found.TO ? { type: "email", values: { to: found.TO, subject: found.SUB ?? "", body: found.BODY ?? "" } } : null;
+    return found.TO && Object.keys(found).every((key) => ["TO", "SUB", "BODY"].includes(key)) ? { type: "email", values: { to: found.TO, subject: found.SUB ?? "", body: found.BODY ?? "" } } : null;
   }
   const call = /^tel:([^;?]+)$/i.exec(text);
   if (call) return { type: "phone", values: { phone: decoded(call[1]) ?? call[1] } };
   const message = /^smsto:([^:]+)(?::([\s\S]*))?$/i.exec(text);
   if (message) return { type: "sms", values: { phone: message[1], message: message[2] ?? "" } };
   const sms = /^sms:([^?]+)(?:\?([\s\S]*))?$/i.exec(text);
-  if (sms) return { type: "sms", values: { phone: sms[1], message: query(sms[2] ?? "")?.body ?? "" } };
+  if (sms) {
+    const more = query(sms[2] ?? "");
+    return more && Object.keys(more).every((key) => key === "body") ? { type: "sms", values: { phone: sms[1], message: more.body ?? "" } } : null;
+  }
   if (/^begin:vcard/i.test(text)) {
     const values = readCard(text);
     return values && { type: "vcard", values };
@@ -189,8 +197,12 @@ function guess(text: string): { type: ContentType; values: ContentValues } | nul
     const values = readEvent(text);
     return values && { type: "event", values };
   }
-  const place = /^geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\?q=(?:[^()]*?)(?:\(([\s\S]*)\))?)?$/i.exec(text);
-  if (place) return { type: "geo", values: { lat: place[1], lng: place[2], label: decoded(place[3] ?? "") ?? "" } };
+  const degrees = String.raw`(-?\d+(?:\.\d+)?)`;
+  const place = new RegExp(String.raw`^geo:${degrees},${degrees}(?:\?q=${degrees},${degrees}(?:\(([\s\S]*)\))?)?$`, "i").exec(text);
+  // Behind "q=" may stand an address to look for, and then the figures before it are only 0,0.
+  if (place && (place[3] === undefined || (Number(place[3]) === Number(place[1]) && Number(place[4]) === Number(place[2])))) {
+    return { type: "geo", values: { lat: place[1], lng: place[2], label: decoded(place[5] ?? "") ?? "" } };
+  }
   return null;
 }
 

@@ -13,6 +13,9 @@ export const distanceFor = (width: number, modules: number, pixels: number): num
 export const widthFor = (distance: number, modules: number, pixels: number): number => distance * modules * pixels * pixelWidth;
 export const pixelsFor = (width: number, modules: number, distance: number): number => width / modules / (distance * pixelWidth);
 
+/** Millimetres: finer than this office printers don't get the squares. */
+export const finest = 0.4;
+
 /** Two figures are all this estimate is good for; it is rounded down so that it never promises too much. */
 export function honest(value: number): number {
   if (!(value > 0)) return 0;

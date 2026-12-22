@@ -47,6 +47,12 @@ export function tryShot(subject: Subject, shot: Shot, moving = false): { passed:
   return { passed: false, photo: shown ?? photograph(subject.picture, subject.modules, shot) };
 }
 
+/** A single photograph by a calm hand. When it reads, the code holds what it should and a phone gets it out. */
+export function readsAtOnce(subject: Subject, pixels: number): boolean {
+  const [{ nearer: _nearer, ...calm }] = hand;
+  return readsAs(photograph(subject.picture, subject.modules, { ...calm, pixels }), subject);
+}
+
 const finest = 1;
 const coarsest = 8;
 const grid = 48;

@@ -50,6 +50,8 @@ export const width = {
   unit: (units: Units) => (units === "metric" ? "cm" : "in"),
   out: (millimetres: number, units: Units) => Math.round((units === "metric" ? millimetres / 10 : millimetres / inch) * 10) / 10,
   in: (shown: number, units: Units) => Math.round((units === "metric" ? shown * 10 : shown * inch) * 10) / 10,
+  /** Rounded up, for "at least". */
+  up: (millimetres: number, units: Units) => Math.ceil((units === "metric" ? millimetres / 10 : millimetres / inch) * 10 - 1e-9) / 10,
 };
 /** Distances: metres inside, metres or feet outside. */
 export const distance = {

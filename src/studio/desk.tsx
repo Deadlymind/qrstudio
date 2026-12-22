@@ -3,9 +3,10 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { FormatError, imageOf, logoPicture, makeLogo, mimeOf, scenePicture, sceneSvgFile, sizesOf } from "@/draw/canvas";
 import { textOf } from "@/files/csv";
 import { namer } from "@/files/zip";
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { copy, save, toast, useDraft, useHistory, useIntake } from "@/kit";
-import { CONTENT_TYPE_MAP, summarizeContent, type ContentType, type ContentValues } from "@/qr/content";
+import { tableLanguage } from "@/many/rows";
+import { CONTENT_TYPE_MAP, problemOf, summarizeContent, type ContentType, type ContentValues } from "@/qr/content";
 import { DEFAULT_DESIGN, type QRDesign } from "@/qr/design";
 import { readPayload } from "@/qr/payload";
 import type { Picture } from "@/qr/raster";
@@ -179,7 +180,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     const [file] = files;
     if (isTable(file)) {
       if (file.size > 5e6) return void toast.error(t("That table is larger than {size} MB.", { size: 5 }));
-      const text = await file.arrayBuffer().then(textOf, () => null);
+      const text = await file.arrayBuffer().then((bytes) => textOf(bytes, tableLanguage(locale()).split("-")[0]), () => null);
       if (text === null) return void toast.error(t("Couldn't read that file."), { description: t("It may be open in another program. Close it there and try again.") });
       setTable({ name: file.name, text, at: Date.now() });
       setMode("many");
@@ -215,7 +216,6 @@ export function Desk({ address, first, children }: { address: string; first: Rea
   /* ------------------------------- files out ------------------------------ */
 
   const { scene, state } = shown;
-  const [wrong] = Object.values(shown.result.errors);
   const missing =
     state === "ready" || state === "own"
       ? null
@@ -223,7 +223,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
         ? t("This is an example. Fill in the fields to make your own.")
         : state === "too-long"
           ? t("Too much content for one QR code")
-          : t(wrong ?? "Fix the highlighted fields");
+          : (problemOf(type, shown.result, t) ?? t("Fix the highlighted fields"));
 
   const explain = () => {
     if (missing) (state === "example" ? toast.info : toast.error)(missing, { id: "missing" });
@@ -275,6 +275,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
   };
 
   const openSaved = (saved: SavedDesign) => {
+    const before = doc;
     set((now) => ({
       ...now,
       type: saved.contentType,
@@ -284,6 +285,8 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     }));
     setMode("code");
     setDialog(null);
+    // It takes the place of what was there, which may have been worth keeping.
+    toast.info(t("Opened {name}", { name: saved.name || summarizeContent(saved.contentType, saved.content, t) }), { id: "code", action: { label: t("Undo"), onClick: () => set(before) } });
   };
 
   const value: DeskValue = {

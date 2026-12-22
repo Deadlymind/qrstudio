@@ -43,23 +43,24 @@ function read(entry: unknown): SavedDesign | null {
 /** In this order, so that a deleted one that comes back is where it was. */
 export const newestFirst = (a: SavedDesign, b: SavedDesign): number => b.createdAt - a.createdAt;
 
-function parse(raw: string | null): readonly SavedDesign[] {
-  if (!raw) return none;
+/** The designs in the store, and beside them what this version cannot read: it stays there for one that can. */
+function parse(raw: string | null): { list: readonly SavedDesign[]; strange: readonly unknown[] } {
   try {
-    const list: unknown = JSON.parse(raw);
-    return Array.isArray(list)
-      ? list
-          .map(read)
-          .filter((entry) => entry !== null)
-          .sort(newestFirst)
-      : none;
+    const all: unknown = JSON.parse(raw || "[]");
+    if (!Array.isArray(all)) return { list: none, strange: [] };
+    const entries = all.map((stored: unknown) => ({ stored, entry: read(stored) }));
+    return {
+      list: entries.flatMap(({ entry }) => entry ?? []).sort(newestFirst),
+      strange: entries.flatMap(({ stored, entry }) => (entry || !stored ? [] : [stored])),
+    };
   } catch {
-    return none;
+    return { list: none, strange: [] };
   }
 }
 
 let known: string | null | undefined;
 let list: readonly SavedDesign[] = none;
+let strange: readonly unknown[] = [];
 /** Reads the store again only when it has changed. */
 function savedDesigns(): readonly SavedDesign[] {
   let raw: string | null = null;
@@ -70,12 +71,12 @@ function savedDesigns(): readonly SavedDesign[] {
   }
   if (raw !== known) {
     known = raw;
-    list = parse(raw);
+    ({ list, strange } = parse(raw));
   }
   return list;
 }
 
-function write(next: readonly SavedDesign[]) {
+function write(next: readonly unknown[]) {
   try {
     if (next.length) localStorage.setItem(key, JSON.stringify(next));
     else localStorage.removeItem(key);
@@ -87,9 +88,9 @@ function write(next: readonly SavedDesign[]) {
 
 export function keepDesign(design: SavedDesign): void {
   const now = savedDesigns();
-  write(now.some(({ id }) => id === design.id) ? now.map((entry) => (entry.id === design.id ? design : entry)) : [design, ...now]);
+  write([...(now.some(({ id }) => id === design.id) ? now.map((entry) => (entry.id === design.id ? design : entry)) : [design, ...now]), ...strange]);
 }
-export const dropDesign = (id: string): void => write(savedDesigns().filter((entry) => entry.id !== id));
+export const dropDesign = (id: string): void => write([...savedDesigns().filter((entry) => entry.id !== id), ...strange]);
 export const dropAllDesigns = (): void => write([]);
 
 const listen = (listener: () => void) => {

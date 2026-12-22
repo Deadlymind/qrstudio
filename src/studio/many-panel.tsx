@@ -1,17 +1,42 @@
 "use client";
 import { Check, Table as TableIcon, X } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { locale, plural, t } from "@/i18n";
-import { mostRows } from "@/many/rows";
-import { CONTENT_TYPE_MAP, CONTENT_TYPES, type ContentType } from "@/qr/content";
+import { columnsOf, mostRows, unsure } from "@/many/rows";
+import { Tick } from "@/parts/controls";
+import { CONTENT_TYPE_MAP, CONTENT_TYPES, problemOf, type ContentType, type ContentValues } from "@/qr/content";
+import { momentHere, readClock } from "@/qr/moment";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
 import { ManyExport, ManyPicture, manyState } from "./many-export";
 import type { Many } from "./use-many";
 import type { ManyFiles } from "./use-many-files";
+import { ZoneNote } from "./zone-note";
 
 const shownRows = 150;
 const kinds = CONTENT_TYPES.map(({ id, label }) => ({ id, label }));
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+/** Days, or days with their times, in the language of the page. */
+function dateFormat(days: boolean): Intl.DateTimeFormat {
+  const key = `${locale()} ${days}`;
+  const format = formats.get(key) ?? new Intl.DateTimeFormat(locale(), days ? { dateStyle: "medium" } : { dateStyle: "medium", timeStyle: "short" });
+  formats.set(key, format);
+  return format;
+}
+
+/** What a row says beyond its first field, where a wrong reading would hide: when an event is, and how a network is secured. */
+function detail(type: ContentType, values: ContentValues): string {
+  if (type === "wifi") {
+    const kind = CONTENT_TYPE_MAP.wifi.fields.find(({ key }) => key === "security")?.options?.find(({ value }) => value === values.security);
+    return kind ? t(kind.label) : "";
+  }
+  if (type !== "event") return "";
+  const [from, to] = [readClock(values.start), readClock(values.end)];
+  if (!from || !to) return values.start;
+  const format = dateFormat(values.allDay === "true");
+  return momentHere(to) < momentHere(from) ? format.format(momentHere(from)) : format.formatRange(momentHere(from), momentHere(to));
+}
 
 export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
   useLocale();
@@ -20,6 +45,10 @@ export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
   const { type, head, mapping, rows, total, ready, chosen } = many;
   const { fields } = CONTENT_TYPE_MAP[type];
   const usable = new Set(ready);
+  const [picky, setPicky] = useState(false);
+  const every = rows.map((row, at) => ({ row, at }));
+  const troubled = every.filter(({ row, at }) => !usable.has(at) || many.reads(row) === false);
+  const listed = picky && troubled.length ? troubled : every;
   return (
     <section className="panel many" aria-labelledby="many-title">
       <div className="panel-head">
@@ -70,6 +99,7 @@ export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
       {rows.length ? (
         <>
           <div className="many-map">
+            {total > 1 || many.named ? <Tick label="The first row is a heading" checked={many.named} onChange={many.setNamed} /> : null}
             <div className="field">
               <label htmlFor={`${id}-kind`}>What each code opens</label>
               <select id={`${id}-kind`} value={type} onChange={(event) => many.setType(event.currentTarget.value as ContentType)}>
@@ -80,16 +110,18 @@ export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
                 ))}
               </select>
             </div>
-            {fields.map(({ key, label }) => (
-              <Column key={key} id={`${id}-${key}`} label={label} head={head} value={mapping[key] ?? -1} none="Leave it out" onChange={(column) => many.setColumn(key, column)} />
+            {columnsOf(type).map(({ key, label }) => (
+              <Column key={key} id={`${id}-${key}`} label={label} head={head} value={mapping[key] ?? -1} none={key === "password" ? "None, the network is open" : "Leave it out"} onChange={(column) => many.setColumn(key, column)} />
             ))}
             <Column id={`${id}-names`} label="File names" head={head} value={many.names} none="Name them after the content" onChange={many.setNames} />
           </div>
+          {type === "event" ? <ZoneNote /> : null}
           <div className="many-state" role="status" data-user-content="">
             <p>{manyState(many)}</p>
             {rows.length > ready.length ? <p>{plural(rows.length - ready.length, "{count} row needs a look.", "{count} rows need a look.")}</p> : null}
             {total > mostRows ? <p>{t("Only the first {most} rows are used.", { most: mostRows.toLocaleString(locale()) })}</p> : null}
           </div>
+          {troubled.length ? <Tick label="Show only the rows that need a look" checked={picky} onChange={setPicky} /> : null}
           <div className="many-table" tabIndex={0} role="region" aria-label="The rows of your table">
             <table>
               <thead>
@@ -100,8 +132,9 @@ export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, shownRows).map((row, at) => {
-                  const [problem] = Object.values(row.result.errors);
+                {listed.slice(0, shownRows).map(({ row, at }) => {
+                  const problem = problemOf(type, row.result, t);
+                  const more = detail(type, row.values);
                   const good = many.reads(row);
                   return (
                     <tr key={at} aria-selected={at === chosen} onClick={() => many.choose(at)}>
@@ -112,10 +145,13 @@ export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
                       </td>
                       <td data-user-content="" dir="auto">
                         {row.values[fields[0].key]}
+                        {more ? <small>{more}</small> : null}
                       </td>
                       <td>
                         {problem ? (
-                          <span className="error">{problem}</span>
+                          <span className="error" data-user-content="">
+                            {problem}
+                          </span>
                         ) : row.result.payload === null ? (
                           <span className="error">Nothing in it</span>
                         ) : !usable.has(at) ? (
@@ -138,9 +174,9 @@ export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
               </tbody>
             </table>
           </div>
-          {rows.length > shownRows ? (
+          {listed.length > shownRows ? (
             <p className="note" data-user-content="">
-              {plural(rows.length - shownRows, "And {count} more row, which is not listed here but included.", "And {count} more rows, which are not listed here but included.")}
+              {plural(listed.length - shownRows, "And {count} more row, which is not listed here.", "And {count} more rows, which are not listed here.")}
             </p>
           ) : null}
         </>
@@ -158,6 +194,7 @@ function Column({ id, label, head, value, none, onChange }: { id: string; label:
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <select id={id} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))}>
+        {value === unsure ? <option value={unsure}>Choose a column</option> : null}
         <option value={-1}>{none}</option>
         {head.map((name, at) => (
           <option key={at} value={at} translate="no">

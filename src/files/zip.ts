@@ -63,14 +63,13 @@ export function zip(entries: readonly Entry[], when: Date): Blob {
 /** Names that work on every system, and never the same one twice. */
 export function namer(): (wanted: string, ending: string, fallback: string) => string {
   const used = new Set<string>();
+  // Signs that turn the direction of writing could show a name backwards.
+  const tidy = (text: string) => text.normalize("NFC").replace(/^[a-z]+:\/\/(?:www\.)?/i, "").replace(/:(?=\s)|[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replace(/[\p{Cc}<>:"/\\|?*]+/gu, "-").replace(/-{2,}/g, "-").replace(/^[\s.-]+/, "");
   return (wanted, ending, fallback) => {
-    const clean =
-      Array.from(wanted.normalize("NFC").replace(/^[a-z]+:\/\/(?:www\.)?/i, "").replace(/:(?=\s)/g, ""), (letter) => (letter < " " || '<>:"/\\|?*'.includes(letter) ? "-" : letter))
-        .join("")
-        .replace(/-{2,}/g, "-")
-        .replace(/^[\s.-]+|[\s.-]+$/g, "")
-        .slice(0, 60)
-        .trim() || fallback;
+    // Cut by whole characters: half an emoji is none.
+    const short = Array.from(tidy(wanted)).slice(0, 60).join("").replace(/[\s.-]+$/, "") || fallback;
+    // Windows keeps these names for its devices, with every ending.
+    const clean = /^(?:con|prn|aux|nul|com\d|lpt\d)$/i.test(short) ? `_${short}` : short;
     let name = `${clean}.${ending}`;
     for (let copy = 2; used.has(name.toLowerCase()); copy += 1) name = `${clean}-${copy}.${ending}`;
     used.add(name.toLowerCase());

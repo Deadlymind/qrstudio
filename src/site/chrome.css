@@ -28,8 +28,23 @@
   width: 34px;
   height: 34px;
 }
-.top nav {
+/* A row of names; of a popover it only has the way it opens on phones. */
+.top-pages {
+  position: static;
+  display: flex;
+  width: auto;
+  height: auto;
+  margin: 0;
   margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+}
+.top-pages a:not([href="/faq/"]),
+.top-menu {
+  display: none;
 }
 .top nav a,
 .top nav span {
@@ -65,7 +80,8 @@
   font: 700 14px/1 var(--font);
 }
 .top .k-loadout,
-.theme {
+.theme,
+.top-menu {
   width: 44px;
   height: 44px;
   border-radius: 0;
@@ -74,7 +90,8 @@
   display: grid;
   place-items: center;
 }
-.theme:hover {
+.theme:hover,
+.top-menu:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 .theme .moon,
@@ -141,19 +158,47 @@
     width: 30px;
     height: 30px;
   }
-  .top .top-row nav a {
-    padding-inline: 4px;
-    font-size: 15px;
+  .top-menu {
+    display: grid;
+    place-items: center;
   }
-  /* Elsewhere this is a longer word. */
-  html:not([lang="en"]) .top .top-row nav a {
-    font-size: 13px;
+  .top-pages {
+    display: none;
+  }
+  .top-pages:popover-open {
+    position: fixed;
+    inset: 56px 0 auto;
+    display: grid;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 6px 0 14px;
+    border-block-end: 5px solid var(--on-sign);
+    background: var(--sign);
+    color: var(--on-sign);
+  }
+  .top .top-pages a[href] {
+    display: flex;
+    min-height: 52px;
+    padding-inline: var(--edge);
+    font-size: 21px;
+    font-weight: 800;
   }
   .top-tools {
     gap: 0;
+    margin-inline-start: auto;
   }
   .foot-row {
     padding-top: 40px;
     gap: 28px;
+  }
+}
+@media (max-width: 350px) {
+  .top-row {
+    padding-inline-end: 6px;
+  }
+  .top :is(.ld-lang, .k-loadout, .theme, .top-menu) {
+    width: 40px;
+    min-width: 0;
   }
 }

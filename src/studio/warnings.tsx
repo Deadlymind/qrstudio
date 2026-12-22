@@ -5,6 +5,7 @@ import { locale, plural, t } from "@/i18n";
 import { adviseOn, type Advice } from "@/qr/advice";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
+import { measure, useUnits, width as widths, type Units } from "./units";
 
 const sheet = "advice";
 
@@ -16,7 +17,7 @@ export function useAdvice(): Advice[] {
   const unreadable = reach.pixels === null && !busy;
   return useMemo(() => {
     const order = { stop: 0, care: 1, note: 2 };
-    const list = adviseOn(design, content, code, width / 10).sort((a, b) => order[a.weight] - order[b.weight]);
+    const list = adviseOn(design, content, code, width).sort((a, b) => order[a.weight] - order[b.weight]);
     if (unreadable && code && !list.some(({ weight }) => weight === "stop")) {
       list.unshift({ id: "unreadable", weight: "stop", title: "The decoder can't read this design", detail: "Open the Test tab: it tries out what helps and shows it to you." });
     }
@@ -24,8 +25,13 @@ export function useAdvice(): Advice[] {
   }, [design, width, content, code, unreadable]);
 }
 
-const words = (text: string, values?: Advice["values"]) =>
-  t(text, values && Object.fromEntries(Object.entries(values).map(([key, value]) => [key, typeof value === "number" ? value.toLocaleString(locale(), { maximumFractionDigits: 1 }) : value])));
+const words = (text: string, values: Advice["values"], units: Units) => {
+  const say = (value: NonNullable<Advice["values"]>[string]) => {
+    if (typeof value === "number") return value.toLocaleString(locale(), { maximumFractionDigits: 1 });
+    return measure("mm" in value ? widths.out(value.mm, units) : widths.up(value.atLeast, units), widths.unit(units));
+  };
+  return t(text, values && Object.fromEntries(Object.entries(values).map(([key, value]) => [key, say(value)])));
+};
 
 /** One line under the code: the most important warning with its way out, and the others behind a button. */
 export function Warnings() {
@@ -59,6 +65,7 @@ export function WarningSheet() {
   useLocale();
   const { restyle } = useDesk();
   const list = useAdvice();
+  const units = useUnits();
   return (
     <div id={sheet} popover="auto" className="advice" aria-labelledby={`${sheet}-title`}>
       <header>
@@ -72,7 +79,7 @@ export function WarningSheet() {
           {list.map(({ id, title, detail, values, fix, weight }) => (
             <li key={id} data-weight={weight}>
               <h3>{title}</h3>
-              <p data-user-content="">{words(detail, values)}</p>
+              <p data-user-content="">{words(detail, values, units)}</p>
               {fix ? (
                 <button type="button" className="btn-line" onClick={() => restyle(fix.patch)}>
                   {fix.label}

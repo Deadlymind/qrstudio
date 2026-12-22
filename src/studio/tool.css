@@ -40,6 +40,10 @@
   margin-inline-start: auto;
   padding-inline: 8px calc(var(--edge) - 12px);
 }
+/* On phones, where the four stand in a row of their own, there is room for words. */
+.tool-word {
+  display: none;
+}
 .count {
   position: absolute;
   top: 1px;
@@ -420,6 +424,9 @@
 .many-map .field {
   grid-column: auto;
 }
+.many-map .tick {
+  grid-column: 1 / -1;
+}
 .many-state {
   display: grid;
   gap: 4px;
@@ -468,6 +475,10 @@
 .many-table .verdict {
   display: flex;
   width: max-content;
+}
+.many-table td small {
+  display: block;
+  font-size: 15px;
 }
 .many-table td button {
   min-height: 38px;
@@ -528,5 +539,19 @@
   }
   .tools {
     padding-inline: calc(var(--edge) - 10px);
+  }
+  .tools .icon-button:has(.tool-word) {
+    grid-auto-flow: column;
+    gap: 7px;
+    width: auto;
+    padding-inline: 10px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .tool-word {
+    display: inline;
+  }
+  .tools .count {
+    position: static;
   }
 }

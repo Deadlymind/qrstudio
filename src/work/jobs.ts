@@ -1,7 +1,7 @@
 import { limitOf, remediesFor, verdictAt } from "@/qr/bench";
 import type { QRDesign } from "@/qr/design";
 import type { Picture } from "@/qr/raster";
-import { fewestPixels, tryShot } from "@/qr/reach";
+import { fewestPixels, readsAtOnce, tryShot } from "@/qr/reach";
 import { read } from "@/qr/reader";
 import { subjectOf } from "@/qr/subject";
 import { trialIds, usualFor, type Remedy, type TrialId } from "@/qr/trials";
@@ -47,8 +47,8 @@ export async function perform(job: Job, tell: (news: News) => void, alive: () =>
     for (const [at, content] of job.contents.entries()) {
       if (!(await alive())) return;
       const subject = subjectOf(content, job.design, job.logo);
-      // The size a decoder likes differs from code to code; a phone finds it by moving.
-      tell({ kind: "checked", at, good: !!subject && [4, 3, 5, 2.4].some((pixels) => tryShot(subject, { pixels }).passed) });
+      // Nearly all of them read at once, and there may be thousands. The size a decoder likes differs from code to code; a phone finds it by moving.
+      tell({ kind: "checked", at, good: !!subject && (readsAtOnce(subject, 3) || [4, 5, 3, 2.4].some((pixels) => tryShot(subject, { pixels }).passed)) });
     }
     return tell({ kind: "done" });
   }

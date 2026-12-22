@@ -161,6 +161,21 @@ export function place(outline: Outline, dx: number, dy: number, scale = 1): Outl
   return out;
 }
 
+/**
+ * Where things fall in a picture of `side` pixels. Every line between two squares goes to the nearest whole
+ * pixel, so that edges are sharp and the code still fills its place. With fewer than four pixels for each,
+ * the squares would become uneven, so they stay where they are.
+ */
+export function onPixels(size: number, side: number): (value: number) => number {
+  const scale = side / size;
+  if (scale < 4) return (value) => value * scale;
+  return (value) => {
+    const line = Math.floor(value);
+    const here = Math.round(line * scale);
+    return here + (value - line) * (Math.round((line + 1) * scale) - here);
+  };
+}
+
 /** Calls back for every command; what drawing on a canvas, writing an SVG and writing a PDF have in common. */
 export function follow(
   outline: Outline,

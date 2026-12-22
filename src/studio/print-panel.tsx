@@ -47,7 +47,7 @@ export function PrintPanel({ print }: { print: Print }) {
     { value: "own", label: "Like the code", art: swatch(design.dotsFill.color, design.transparentBackground ? "#ffffff" : design.background.color) },
   ];
   const paper = papers[piece.paper];
-  const count = shown.scene && piece.kind === "stickers" ? planSheet(piece, shown.scene).perPage : 0;
+  const count = shown.scene && piece.kind === "stickers" ? planSheet(piece).perPage : 0;
   const [headline, line] = suggestions[doc.type];
   return (
     <section className="panel print" aria-labelledby="print-title">

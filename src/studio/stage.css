@@ -443,15 +443,17 @@ progress::-moz-progress-bar {
   .export-here {
     display: none;
   }
-  /* Messages stand over the tool, not over the buttons beside it, and at the top of the page between
-     the words of the poster: somebody may be scanning the code. In a window of its own they stand in the middle. */
+  /* Messages stand in the lower corner of the tool, not over the buttons beside it. At the top of the page
+     they lie on the headline: below it is the link that is being typed, and beside it the code, which
+     somebody may be scanning. In front of a window of its own they stand where the kit puts them. */
   body:has(.desk) .k-toasts:not([popover]) {
-    --k-toast-bottom: calc(var(--poster-low, 0px) + 14px);
-    inset-inline-end: var(--big);
-  }
-  body:has(.desk[data-away]) .k-toasts:not([popover]) {
-    --k-toast-bottom: 16px;
+    --k-toast-align: end;
     inset-inline-end: var(--dock);
+  }
+  body:has(.desk:not([data-away])) .k-toasts:not([popover]) {
+    --k-toast-align: start;
+    inset-block: 76px auto;
+    inset-inline: calc(var(--edge) - 12px) var(--big);
   }
 }
 

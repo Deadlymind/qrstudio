@@ -30,6 +30,14 @@ describe("the decoder's work", () => {
     const design = { ...DEFAULT_DESIGN, dotsFill: solid("#fdfdfd") };
     expect(await ask({ kind: "check", contents: [soup], design, logo: null })).toEqual([{ kind: "checked", at: 0, good: false }, { kind: "done" }]);
   });
+  it("reads codes of every length back, on light and on dark ground", async () => {
+    // Up to 700 letters, of which some fail in a first quick photograph.
+    const contents = [0, 5, 12, 20, 33, 40].map((times) => `${soup}/${"leek-and-potato/".repeat(times)}`);
+    for (const design of [DEFAULT_DESIGN, { ...DEFAULT_DESIGN, dotsFill: solid("#ffd22e"), background: solid("#16130b") }]) {
+      const news = await ask({ kind: "check", contents, design, logo: null });
+      expect(news.filter((each) => each.kind === "checked" && each.good)).toHaveLength(contents.length);
+    }
+  });
   it("looks through all sizes of a picture and says so when there is no code in it", async () => {
     const blank: Picture = { width: 60, height: 60, data: new Uint8ClampedArray(60 * 60 * 4).fill(255) };
     const { picture } = subjectOf(soup, DEFAULT_DESIGN) as NonNullable<ReturnType<typeof subjectOf>>;

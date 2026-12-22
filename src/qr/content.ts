@@ -3,6 +3,8 @@
  * Every payload is a standard, static format understood by native phone
  * camera apps. Nothing here talks to a server, so codes never expire.
  */
+import { plainFigures, readDegrees } from "./figures";
+import { calendarMoment, momentHere, readClock } from "./moment";
 
 export type ContentType =
   | "url"
@@ -102,7 +104,7 @@ export const CONTENT_TYPES: ContentTypeDef[] = [
           { value: "nopass", label: "None (open)" },
         ],
       },
-      { key: "password", label: "Password", kind: "password", half: true, placeholder: "••••••••", maxLength: 63 },
+      { key: "password", label: "Password", kind: "password", half: true, placeholder: "••••••••", maxLength: 64 },
       { key: "hidden", label: "Hidden network", kind: "checkbox" },
     ],
     defaults: { ssid: "", security: "WPA", password: "", hidden: "false" },
@@ -267,18 +269,25 @@ function isValidEmail(v: string) {
 /** Normalises a phone number to `+digits` / `digits`; returns null when invalid. */
 export function normalizePhone(v: string): string | null {
   // "+44 (0) 7700 900123": the (0) is dialled only inside the country, never after the country code.
-  const trimmed = v.trim().replace(/^((?:\+|00)[\d\s.\-/]*)\(\s*0\s*\)/, "$1");
+  const trimmed = plainFigures(v).trim().replace(/^((?:\+|00)[\d\s.\-/]*)\(\s*0\s*\)/, "$1");
   if (!/^\+?[\d\s().\-/]+$/.test(trimmed)) return null;
   const digits = trimmed.replace(/\D/g, "");
   if (digits.length < 3 || digits.length > 15) return null;
   return (trimmed.startsWith("+") ? "+" : "") + digits;
 }
 
-/** Adds https:// when missing and validates; returns null when invalid. */
+/** An address that is written as RFC 3986 asks: ASCII only, with two slashes and a name behind them. */
+const written = /^(?:https?|ftp):\/\/(?![/?#])[\w\-.~:/?#[\]@!$&'()*+,;=%]+$/i;
+
+/**
+ * The address as a browser would send it, with https:// when that is missing; null when it is none.
+ * Browsers forgive "https:example.com" and "müller.de/straße", but the camera of a phone hands on
+ * exactly what the code says, and an address may only hold ASCII. What is right already stays as it is.
+ */
 export function normalizeUrl(v: string): string | null {
   let s = v.trim();
-  if (!s) return null;
-  if (/\s/.test(s)) return null;
+  // A line break would vanish without a word. "a@example.com" is somebody's mail, not a page.
+  if (!s || /[\t\r\n]/.test(s) || /^[^\s/:@]+@[^\s/:@]+$/.test(s)) return null;
   // "example.com:8080/path" starts like a scheme but is a host and a port.
   if (!/^[a-z][a-z0-9+.-]*:(?!\d{1,5}(?:[/?#]|$))/i.test(s)) s = `https://${s}`;
   try {
@@ -286,10 +295,14 @@ export function normalizeUrl(v: string): string | null {
     if (!["http:", "https:", "ftp:"].includes(u.protocol)) return null;
     const host = u.hostname;
     if (!host) return null;
-    const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
+    // "3.50" is a price. Browsers make 3.0.0.50 of it.
+    const isIp = (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) && s.includes(host)) || host.startsWith("[");
     // The browser writes a non-Latin ending in its xn-- form, which may hold digits (.рф is xn--p1ai).
-    if (!isIp && host !== "localhost" && !/\.(?:[a-z\u00a1-\uffff-]{2,}|xn--[a-z0-9-]+)$/i.test(host)) return null;
-    return s;
+    if (!isIp && host !== "localhost" && !/\.(?:[a-z-]{2,}|xn--[a-z0-9-]+)$/i.test(host)) return null;
+    if (written.test(s)) return s;
+    const sent = u.href.replace(/[^\w\-.~:/?#[\]@!$&'()*+,;=%]/g, encodeURIComponent);
+    // Nobody typed the slash at the end of a bare name.
+    return /^[a-z]+:[/\\]*[^/\\?#]+$/i.test(s) ? sent.replace(/\/$/, "") : sent;
   } catch {
     return null;
   }
@@ -305,32 +318,15 @@ function escapeText(v: string) {
   return v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
-function pad(n: number) {
-  return String(n).padStart(2, "0");
-}
-
-/** Convert a `datetime-local` value to an iCalendar UTC timestamp. */
+/** A `datetime-local` value as an iCalendar UTC timestamp. */
 function toIcsUtc(local: string): string | null {
-  const d = new Date(local);
-  // A year typed as "27" arrives as 0027: refuse it instead of writing a broken date.
-  if (Number.isNaN(d.getTime()) || d.getUTCFullYear() < 1000) return null;
-  return (
-    `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}` +
-    `T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`
-  );
+  const clock = readClock(local);
+  return clock && calendarMoment(momentHere(clock));
 }
 
-function toIcsDate(local: string): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(local);
-  return m && Number(m[1]) >= 1000 ? `${m[1]}${m[2]}${m[3]}` : null;
-}
-
-function addOneDay(yyyymmdd: string): string {
-  const y = Number(yyyymmdd.slice(0, 4));
-  const m = Number(yyyymmdd.slice(4, 6));
-  const d = Number(yyyymmdd.slice(6, 8));
-  const dt = new Date(Date.UTC(y, m - 1, d + 1));
-  return `${dt.getUTCFullYear()}${pad(dt.getUTCMonth() + 1)}${pad(dt.getUTCDate())}`;
+function toIcsDate(local: string, later = 0): string | null {
+  const clock = readClock(local);
+  return clock && new Date(Date.UTC(clock.year, clock.month - 1, clock.day + later)).toISOString().slice(0, 10).replace(/-/g, "");
 }
 
 /* ------------------------------------------------------------------ */
@@ -339,6 +335,12 @@ function addOneDay(yyyymmdd: string): string {
 
 function result(payload: string | null, errors: Record<string, string> = {}, empty = false): EncodeResult {
   return { payload: Object.keys(errors).length ? null : payload, errors, empty };
+}
+
+/** What is wrong with a field, or with the first one that has a mistake, in the language of `say`. The only figure in these texts is how much a field holds. */
+export function problemOf(type: ContentType, { errors }: EncodeResult, say: (text: string, values: { count: number }) => string, key = Object.keys(errors)[0]): string | undefined {
+  const text = errors[key];
+  return text && say(text, { count: CONTENT_TYPE_MAP[type].fields.find((field) => field.key === key)?.maxLength ?? 0 });
 }
 
 export function encodeContent(type: ContentType, v: ContentValues): EncodeResult {
@@ -350,7 +352,7 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
     // The password of an open network is neither shown nor used, so its length must not block the code.
     if (type === "wifi" && f.key === "password" && v.security === "nopass") continue;
     if (f.maxLength && (v[f.key] ?? "").length > f.maxLength) {
-      errors[f.key] = `Use at most ${f.maxLength} characters.`;
+      errors[f.key] = "Use at most {count} characters.";
     }
   }
 
@@ -374,9 +376,12 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
       const security = val("security") || "WPA";
       const password = v.password ?? "";
       if (!ssid.trim()) return result(null, {}, true);
+      // The standard counts bytes, and only plain letters have one each.
+      if (new TextEncoder().encode(ssid).length > 32) errors.ssid = "Too long for a network name: 32 plain letters fit, fewer with accents or in other scripts.";
       if (security !== "nopass") {
         if (!password) errors.password = "Password is required for secured networks.";
-        else if (security === "WPA" && (password.length < 8 || password.length > 63))
+        // 64 hexadecimal digits are the key itself instead of a password.
+        else if (security === "WPA" && (password.length < 8 || password.length > 63) && !/^[\da-f]{64}$/i.test(password))
           errors.password = "WPA passwords are 8–63 characters.";
         else if (security === "WEP" && ![5, 10, 13, 16, 26, 29, 32, 58].includes(password.length))
           errors.password = "WEP keys are usually 5, 13 (text) or 10, 26 (hex) characters.";
@@ -394,7 +399,7 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
       if (!isValidEmail(to)) errors.to = "Enter a valid email address.";
       const q: string[] = [];
       if (val("subject")) q.push(`subject=${encodeURIComponent(val("subject"))}`);
-      if (v.body?.trim()) q.push(`body=${encodeURIComponent(v.body)}`);
+      if (v.body?.trim()) q.push(`body=${encodeURIComponent(v.body.replace(/\r?\n/g, "\r\n"))}`);
       // "?" and "&" are allowed in an address, but they would start the subject.
       const address = encodeURIComponent(to).replace(/%40/g, "@").replace(/%2B/g, "+");
       return result(`mailto:${address}${q.length ? `?${q.join("&")}` : ""}`, errors);
@@ -471,13 +476,13 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
       const latS = val("lat");
       const lngS = val("lng");
       if (!latS && !lngS) return result(null, {}, true);
-      const lat = Number(latS);
-      const lng = Number(lngS);
-      if (!latS || !Number.isFinite(lat) || lat < -90 || lat > 90)
-        errors.lat = "Latitude must be between -90 and 90.";
-      if (!lngS || !Number.isFinite(lng) || lng < -180 || lng > 180)
-        errors.lng = "Longitude must be between -180 and 180.";
-      const coords = `${+lat.toFixed(6)},${+lng.toFixed(6)}`;
+      const lat = readDegrees(latS, ["N", "S"]);
+      const lng = readDegrees(lngS, ["E", "W"]);
+      if (lat === null) errors.lat = "Write it as a number, e.g. 48.8584.";
+      else if (lat < -90 || lat > 90) errors.lat = "Latitude must be between -90 and 90.";
+      if (lng === null) errors.lng = "Write it as a number, e.g. 2.2945.";
+      else if (lng < -180 || lng > 180) errors.lng = "Longitude must be between -180 and 180.";
+      const coords = `${+(lat ?? 0).toFixed(6)},${+(lng ?? 0).toFixed(6)}`;
       const label = val("label");
       return result(
         label ? `geo:${coords}?q=${coords}(${encodeURIComponent(label)})` : `geo:${coords}`,
@@ -499,8 +504,7 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
       if (start && end) {
         if (allDay) {
           dtStart = toIcsDate(start);
-          const endDate = toIcsDate(end);
-          dtEnd = endDate ? addOneDay(endDate) : null; // DTEND is exclusive for all-day events
+          dtEnd = toIcsDate(end, 1); // DTEND is exclusive for all-day events
         } else {
           dtStart = toIcsUtc(start);
           dtEnd = toIcsUtc(end);
@@ -508,7 +512,7 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
         if (!dtStart) errors.start = "Invalid start date.";
         if (!dtEnd) errors.end = "Invalid end date.";
         // An all-day event has no times: compare the days only.
-        if (dtStart && dtEnd && (allDay ? (toIcsDate(end) ?? "") < dtStart : new Date(end).getTime() < new Date(start).getTime()))
+        if (dtStart && dtEnd && (allDay ? (toIcsDate(end) ?? "") < dtStart : dtEnd < dtStart))
           errors.end = "The event must end after it starts.";
       }
       const lines = ["BEGIN:VEVENT", `SUMMARY:${escapeText(title)}`];

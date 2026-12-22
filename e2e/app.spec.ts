@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import jsQR from "jsqr";
 import { samples as posters } from "../src/qr/samples";
-import { samples, type Sample } from "./samples";
+import { png, samples, type Sample } from "./samples";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
 type Saved = { name: string; bytes: Buffer };
@@ -37,8 +37,8 @@ async function readScreen(page: Page, picture: Locator = page.locator(".sheet .p
   return read(page, await picture.screenshot());
 }
 
-async function saved(page: Page, action: () => Promise<unknown>): Promise<Saved> {
-  const [file] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), action()]);
+async function saved(page: Page, action: () => Promise<unknown>, timeout = 30_000): Promise<Saved> {
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout }), action()]);
   return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
 }
 
@@ -91,6 +91,29 @@ const drop = async (page: Page, { name, mimeType, buffer }: Sample) => {
     { name, type: mimeType, source: buffer.toString("base64") },
   );
   await page.dispatchEvent("body", "drop", { dataTransfer });
+};
+/** How much of the width of a picture its squares take up. */
+const share = (page: Page, bytes: Buffer) =>
+  page.evaluate(async (source) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${source}`;
+    await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: image.naturalWidth, height: image.naturalHeight });
+    const pen = canvas.getContext("2d") as CanvasRenderingContext2D;
+    pen.drawImage(image, 0, 0);
+    const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
+    let [first, last] = [canvas.width, -1];
+    for (let at = 0; at < data.length; at += 4) {
+      if (data[at] > 127) continue;
+      first = Math.min(first, (at / 4) % canvas.width);
+      last = Math.max(last, (at / 4) % canvas.width);
+    }
+    return (last - first + 1) / canvas.width;
+  }, bytes.toString("base64"));
+/** Whether one thing on the screen lies on another. */
+const onTop = async (one: Locator, other: Locator) => {
+  const [a, b] = [await one.boundingBox(), await other.boundingBox()];
+  return !!a && !!b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 };
 const field = (page: Page) => page.getByRole("textbox", { name: "Type a link" });
 /** One of several, by its name. The choice itself is an invisible field over its picture. */
@@ -326,6 +349,55 @@ test("downloads what is on the screen in five formats", async ({ page }) => {
   expect(files).toBe(1);
 });
 
+test("a picture holds the code as large as it promises, at every size", async ({ page }) => {
+  await open(page);
+  // 24 bytes make 25 squares each way, and the empty border adds 8.
+  await field(page).fill("example.com/soup");
+  await bring(page, page.locator("#studio"));
+  const out = stage(page);
+  for (const size of [128, 200, 256, 300, 511]) {
+    await out.getByRole("spinbutton", { name: "Size" }).fill(String(size));
+    const file = await saved(page, () => out.getByRole("button", { name: "Download PNG" }).click());
+    expect(file.bytes.readUInt32BE(16)).toBe(size);
+    expect(Math.abs((await share(page, file.bytes)) - 25 / 33), `${size} pixels`).toBeLessThan(0.012);
+    expect(await read(page, file.bytes), `${size} pixels`).toBe("https://example.com/soup");
+  }
+});
+
+test("a design saved by the first version opens as it was, and nothing in the store gets lost", async ({ page }) => {
+  // The first version said nothing about the shape of a logo.
+  const logo = `data:image/png;base64,${png(512, 160, () => [200, 30, 30, 255]).buffer.toString("base64")}`;
+  const old = { id: "old", name: "Kitchen door", createdAt: 1, updatedAt: 1, contentType: "url", content: { url: "example.com/soup" }, design: { errorCorrection: "H", logo, logoSize: 0.3, size: 1024 } };
+  const strange = { id: "later", name: "From a later version", contentType: "scent", content: { smell: "leek" } };
+  await open(page);
+  await page.evaluate((list) => localStorage.setItem("qrstudio:designs:v1", JSON.stringify(list)), [old, strange]);
+  await page.reload();
+  await settle(page);
+  await field(page).fill("example.com/bread");
+  await page.getByRole("button", { name: "Saved designs" }).click();
+  const box = page.getByRole("dialog", { name: "Saved designs" });
+  await box.getByRole("button", { name: "Open Kitchen door", exact: true }).click();
+  await expect(field(page)).toHaveValue("example.com/soup");
+  const drawn = page.locator(".sheet .picture image");
+  const [width, height] = await Promise.all(["width", "height"].map(async (name) => Number(await drawn.getAttribute(name))));
+  expect(width / height).toBeCloseTo(3.2, 2);
+  expect(await readScreen(page)).toBe("https://example.com/soup");
+
+  // It took the place of what was there, which can be had back.
+  const offer = page.locator(".k-toasts").getByRole("button", { name: "Undo" });
+  await expect(page.locator(".k-toasts").getByText("Opened Kitchen door")).toBeVisible();
+  await offer.click();
+  await expect(field(page)).toHaveValue("example.com/bread");
+
+  // Another design is saved, and what this version cannot read is still there for one that can.
+  await page.getByRole("button", { name: "Saved designs" }).click();
+  await box.getByRole("textbox", { name: "Name" }).fill("Bread bin");
+  await box.getByRole("button", { name: "Save design" }).click();
+  await expect(box.getByRole("listitem")).toHaveCount(2);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("qrstudio:designs:v1") ?? "[]") as { name: string }[]);
+  expect(kept.map(({ name }) => name).sort()).toEqual(["Bread bin", "From a later version", "Kitchen door"]);
+});
+
 test("fills the screen with the code, but never with an example", async ({ page }) => {
   await open(page);
   await choose(page, "Contact");
@@ -415,8 +487,9 @@ test("says what is wrong with a file it cannot use", async ({ page }) => {
   // A picture without a code, dropped anywhere, can only be meant as a logo.
   await drop(page, samples.image());
   await expect(news.getByText("Logo added", { exact: true })).toBeVisible({ timeout: 20_000 });
-  // The message stands beside the code: somebody may be scanning it.
+  // The message stands beside the code, which somebody may be scanning, and above the link that is being typed.
   expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+  for (const other of [field(page), page.locator(".hero").getByRole("button", { name: "Download PNG" })]) expect(await onTop(news.locator(".k-toast").last(), other)).toBe(false);
   await shoot(page, "message.desktop");
   // A table with nothing in it leaves an empty table, not a broken page.
   await drop(page, { name: "empty.csv", mimeType: "text/csv", buffer: Buffer.alloc(0) });
@@ -434,7 +507,7 @@ test("says what is wrong with a file it cannot use", async ({ page }) => {
 });
 
 test("stays quick with a table of 2,100 rows", async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   await page.addInitScript(() => {
     const slow: number[] = [];
     Object.assign(window, { slow });
@@ -446,8 +519,8 @@ test("stays quick with a table of 2,100 rows", async ({ page }) => {
   await drop(page, { name: "signs.csv", mimeType: "text/csv", buffer: Buffer.from(["Name,Link", ...signs].join("\n")) });
   const state = page.locator(".many-state");
   await expect(state).toContainText("Only the first 2,000 rows are used.");
-  await expect(page.getByText(/And 1,?850 more rows, which are not listed here but included\./)).toBeVisible();
-  await expect(state).toContainText("Reading them back:");
+  await expect(page.getByText(/And 1,?850 more rows, which are not listed here\./)).toBeVisible();
+  await expect(state).toContainText("Reading the codes back:");
   const out = stage(page);
   await choose(out, "SVG");
   await out.getByRole("button", { name: "Download ZIP" }).click();
@@ -456,13 +529,13 @@ test("stays quick with a table of 2,100 rows", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(out.getByRole("button", { name: "Download ZIP" })).toBeVisible();
   const began = Date.now();
-  const file = await saved(page, () => out.getByRole("button", { name: "Download ZIP" }).click());
+  const file = await saved(page, () => out.getByRole("button", { name: "Download ZIP" }).click(), 200_000);
   const files = unzip(file.bytes);
   expect(files).toHaveLength(2000);
   expect(files.at(-1)?.name).toBe("Sign 2000.svg");
   await shoot(page, "many-rows.desktop");
   const slow = await page.evaluate(() => (window as unknown as { slow: number[] }).slow);
-  console.log(`2,000 codes as SVG: ${Date.now() - began} ms; tasks over 50 ms: ${slow.length}, the longest ${Math.round(Math.max(0, ...slow))} ms`);
+  console.log(`2,000 codes read back and packed as SVG: ${Date.now() - began} ms; tasks over 50 ms: ${slow.length}, the longest ${Math.round(Math.max(0, ...slow))} ms`);
   expect(Math.max(0, ...slow)).toBeLessThan(1500);
 });
 
@@ -539,6 +612,22 @@ test("prints a poster, a table tent and stickers with your own words", async ({ 
   expect(sheet.bytes.toString().split("<use ").length - 1).toBe(15);
 });
 
+test("a see-through code can be scanned on every paper", async ({ page }) => {
+  await open(page);
+  await field(page).fill("example.com/soup");
+  await page.getByRole("checkbox", { name: "Transparent background" }).check();
+  await tab(page, "Print").click();
+  const out = stage(page);
+  for (const paper of ["Yellow", "White", "Black", "Like the code"]) {
+    await choose(page, paper);
+    const file = await saved(page, () => out.getByRole("button", { name: "Download SVG" }).click());
+    expect(await read(page, file.bytes, "image/svg+xml"), paper).toBe("https://example.com/soup");
+  }
+  await choose(page, "Black");
+  await still(page);
+  await shoot(page, "print-see-through.desktop");
+});
+
 test("makes a code for every row of a table", async ({ page }) => {
   await open(page);
   await tab(page, "Many").click();
@@ -587,6 +676,98 @@ test("makes a code for every row of a table", async ({ page }) => {
   await settle(page);
   await tab(page, "Many").click();
   await expect(table).toHaveValue(/Kitchen/);
+});
+
+test("files of a table hold only codes that have been read back, and say what is missing", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  await tab(page, "Many").click();
+  const signs = Array.from({ length: 300 }, (_, at) => `Sign ${at + 1},${at === 270 ? "not a link" : `https://example.com/signs/${at + 1}`}`);
+  await page.getByRole("textbox", { name: "Your table" }).fill(["Name,Link", ...signs].join("\n"));
+  const out = stage(page);
+  const left = "1 row is left out: it has a mistake, or its code can't be read.";
+  await expect(out.getByText(left)).toBeVisible();
+  await choose(out, "SVG");
+  const file = await saved(page, () => out.getByRole("button", { name: "Download ZIP" }).click(), 60_000);
+  // The file has been waiting for the last verdict, not the other way round.
+  await expect(page.locator(".many-state")).toContainText("299 codes made and read back.", { timeout: 500 });
+  const names = unzip(file.bytes).map(({ name }) => name);
+  expect(names).toHaveLength(299);
+  expect(names).not.toContain("Sign 271.svg");
+  await expect(page.locator(".k-toasts").getByText(left)).toBeVisible();
+  // It stands far below the rows that are listed, but it can be found.
+  await expect(page.getByRole("button", { name: "Sign 271", exact: true })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Show only the rows that need a look" }).check();
+  await expect(page.getByRole("button", { name: "Sign 271", exact: true })).toBeVisible();
+  await expect(page.locator(".many-table tbody tr")).toHaveCount(1);
+  await shoot(page, "many-left-out.desktop");
+
+  // In a design that no camera reads there is no file at all, but a reason.
+  await tab(page, "Code").click();
+  const colour = page.getByRole("textbox", { name: "Pattern colour", exact: true });
+  const ground = page.getByRole("textbox", { name: "Background colour", exact: true });
+  await colour.fill("#fafafa");
+  await ground.fill("#ffffff");
+  await ground.blur();
+  await tab(page, "Many").click();
+  await out.getByRole("button", { name: "Download ZIP" }).click();
+  await expect(page.locator(".k-toasts").getByText("The codes can't be read in this design.")).toBeVisible({ timeout: 90_000 });
+});
+
+test("reads lists and tables the way other programs write them", async ({ page }) => {
+  await open(page);
+  await tab(page, "Many").click();
+  const table = page.getByRole("textbox", { name: "Your table" });
+  const state = page.locator(".many-state");
+  const heading = page.getByRole("checkbox", { name: "The first row is a heading" });
+  // The first line of a plain list is a code like the others, unless somebody says that it is not.
+  await table.fill("example.com/a\nexample.com/b\nexample.com/c");
+  await expect(state).toHaveText("3 codes made and read back.", { timeout: 20_000 });
+  await expect(heading).not.toBeChecked();
+  await heading.check();
+  await expect(state).toHaveText("2 codes made and read back.", { timeout: 20_000 });
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await settle(page);
+  await expect(heading).toBeChecked();
+
+  // A password in a column nobody knows by name is asked for. Without it the code would open an unlocked network.
+  await table.fill("Netz;Schlüsselwort\nKüche;leek & potato\nKeller;12345678");
+  await page.getByRole("combobox", { name: "What each code opens" }).selectOption({ label: "Wi-Fi" });
+  await expect(state).toContainText("No row can become a code yet.");
+  await expect(page.getByText("Choose the column that holds the password.").first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Password" }).selectOption({ label: "Schlüsselwort" });
+  await expect(state).toHaveText("2 codes made and read back.", { timeout: 20_000 });
+  expect(await readScreen(page)).toBe("WIFI:T:WPA;S:Küche;P:leek & potato;;");
+  await still(page);
+  await shoot(page, "many-wifi.desktop");
+});
+
+test.describe("in New York", () => {
+  test.use({ timezoneId: "America/New_York" });
+  test("events keep their hour, and the page says by which clock", async ({ page }) => {
+    await open(page);
+    await choose(page, "Event");
+    const note = page.getByText("Times are in Eastern Time. Phones elsewhere show the event in their own time.");
+    await expect(note).toBeVisible();
+    await page.getByRole("checkbox", { name: "All-day event" }).check();
+    await expect(note).toHaveCount(0);
+
+    await tab(page, "Many").click();
+    await page.getByRole("textbox", { name: "Your table" }).fill("Title,Date,Start,End\nChoir practice,5/16/2027,2:30 PM,4 PM\nLeek harvest,1/20/2027,14:30,16:00\nMoon watching,2/30/2027,21:00,22:00");
+    await page.getByRole("combobox", { name: "What each code opens" }).selectOption({ label: "Event" });
+    const state = page.locator(".many-state");
+    await expect(state).toContainText("2 codes made and read back.", { timeout: 20_000 });
+    await expect(state).toContainText("1 row needs a look.");
+    await expect(page.locator(".many-table")).toContainText(/May 16, 2027, 2:30\s–\s4:00\sPM/);
+    await expect(note).toBeVisible();
+    await still(page);
+    await shoot(page, "many-events.desktop");
+    // 2:30 PM in New York is 18:30 in world time in May, and 19:30 in January.
+    expect(await readScreen(page)).toContain("DTSTART:20270516T183000Z\nDTEND:20270516T200000Z");
+    await page.getByRole("button", { name: "Leek harvest" }).click();
+    expect(await readScreen(page)).toContain("DTSTART:20270120T193000Z\nDTEND:20270120T210000Z");
+  });
 });
 
 test("the table has steps of its own", async ({ page }) => {
@@ -775,6 +956,9 @@ test("ten posters hang on the page, and every code on them works", async ({ page
   await expect.poll(() => page.locator("#posters").evaluate((row) => row.scrollLeft)).toBeGreaterThan(300);
   await page.getByRole("button", { name: "Start with this" }).nth(1).click();
   await expect(page.getByRole("textbox", { name: "Network name (SSID)" })).toHaveValue("Slow but kind");
+  // It took the place of what was there, which can be had back.
+  await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("radio", { name: "Website" })).toBeChecked();
 });
 
 test("the street shows how far a printed code reaches", async ({ page }) => {
@@ -874,6 +1058,30 @@ test("works on a phone from the first link to the file", async ({ page }) => {
   await settle(page);
   await expect(field(page)).toHaveValue("example.com/soup");
   expect(problems).toEqual([]);
+});
+
+test("the header of a phone reads name, language, theme, menu, Loadout, down to the smallest", async ({ page }) => {
+  const header = page.locator("header.top");
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/");
+    await settle(page);
+    const parts = [header.getByRole("link", { name: "QRStudio" }).first(), header.locator(".ld-lang"), header.getByRole("button", { name: "Change between light and dark" }), header.getByRole("button", { name: "Open menu" }), header.locator(".k-loadout")];
+    let end = 0;
+    for (const part of parts) {
+      const box = await part.boundingBox();
+      expect(box?.x, `${width} px`).toBeGreaterThanOrEqual(end - 0.5);
+      end = (box?.x ?? 0) + (box?.width ?? 0);
+    }
+    expect(end).toBeLessThanOrEqual(width);
+    expect(await overflow(page)).toEqual([]);
+    await header.getByRole("button", { name: "Open menu" }).click();
+    await expect(header.getByRole("link", { name: "FAQ" })).toBeVisible();
+    await shoot(page, `menu.${width}`);
+  }
+  await header.getByRole("link", { name: "FAQ" }).click();
+  await page.waitForURL("**/faq/");
+  await expect(header.getByRole("link", { name: "FAQ" })).toBeHidden();
 });
 
 /** Rows of choices whose last line is not full, by their legend. */

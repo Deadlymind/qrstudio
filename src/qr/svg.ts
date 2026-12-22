@@ -87,13 +87,16 @@ export function sceneMarkup(scene: Scene, id = "q"): string {
   }
   if (scene.logo) {
     const { x, y, width, height, src } = scene.logo;
-    body += `<image x="${short(x)}" y="${short(y)}" width="${short(width)}" height="${short(height)}" preserveAspectRatio="none" href="${escape(src)}"/>`;
+    body += `<image x="${short(x)}" y="${short(y)}" width="${short(width)}" height="${short(height)}" preserveAspectRatio="none" xlink:href="${escape(src)}"/>`;
   }
   return `${defs ? `<defs>${defs}</defs>` : ""}${body}`;
 }
 
+/** What stands at the root of a file. A plain `href` is not enough for Illustrator and older versions of Inkscape: they leave the logo out. */
+export const svgNames = `xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"`;
+
 /** A complete SVG file. `width` is written as it stands, for example "1024" or "120mm". */
 export function sceneToSvg(scene: Scene, width: string, title = ""): string {
   const name = title ? `<title>${escape(title)}</title>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${scene.size} ${scene.size}" width="${width}" height="${width}">${name}${sceneMarkup(scene)}</svg>\n`;
+  return `<svg ${svgNames} viewBox="0 0 ${scene.size} ${scene.size}" width="${width}" height="${width}">${name}${sceneMarkup(scene)}</svg>\n`;
 }

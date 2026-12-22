@@ -5,7 +5,7 @@ export const questions: readonly Question[] = [
   {
     id: "free",
     q: "Is QRStudio really free?",
-    a: "Yes. Every feature — logos, gradients, SVG export, high-resolution downloads and saved designs — is free, with no sign-up, watermarks or usage limits. You can use the codes for personal and commercial projects.",
+    a: "Yes, all of it: logos, gradients, large pictures, SVG and PDF files, posters and saved designs. There is no sign-up, no watermark and no limit. You can use the codes for private and for commercial projects.",
   },
   {
     id: "expire",
@@ -45,21 +45,21 @@ export const questions: readonly Question[] = [
   {
     id: "many",
     q: "Can I make many codes at once?",
-    a: "Yes, up to 2000. Under Many, paste a table or open a CSV file and say which column holds what. Every code is read back before you get it, as a ZIP of pictures or as sheets of stickers with the names underneath.",
+    a: "Yes, up to 2000. Under Many, paste a table or open a CSV file and say which column holds what. Every code is read back first. The ones that read come as a ZIP of pictures or as sheets of stickers with the names underneath, and the page says which rows need a look.",
   },
   {
     id: "correction",
     q: "What is error correction?",
-    a: "QR codes store redundant data so they can still be read when partly damaged or covered. Levels are L (7%), M (15%), Q (25%) and H (30%). Higher levels make codes more robust — and let you add a logo — at the cost of a denser pattern.",
+    a: "A QR code holds more than its content, so that it can still be read when a part is dirty, torn or covered. Level L repairs about 7% of it, M 15%, Q 25% and H 30%. A higher level survives more, and a logo needs it, but the squares become smaller.",
   },
   {
     id: "edit",
     q: "Can I edit a QR code after printing it?",
-    a: "The content of a static QR code can't change once printed — that's what makes it permanent and private. You can, however, reopen a saved design, change it and print a new version. For a link you may want to change later, point the code at a page on your own website that you control.",
+    a: "No. The content is in the pattern itself, so what is printed stays as it is, and nobody can change it from far away. You can open a saved design, change it and print it again. If a link may have to change later, let the code open a page on your own website and change that page.",
   },
   {
     id: "wifi",
     q: "How do Wi-Fi QR codes work?",
-    a: "A Wi-Fi QR code contains your network name, security type and password in a standard format. Scanning it with the iPhone or Android camera offers to join the network — no typing required.",
+    a: "The code holds the name of the network, how it is secured and the password, in a form that phones know. Point the camera of an iPhone or an Android phone at it, and the phone offers to join. Nobody has to type anything.",
   },
 ];

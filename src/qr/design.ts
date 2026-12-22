@@ -122,7 +122,7 @@ export const TEMPLATES: readonly Template[] = [
   { id: "midnight", name: "Midnight", design: { dotsType: "rounded", dotsFill: solid("#0b1020"), cornersMatchDots: false, cornersSquareType: "extra-rounded", cornersSquareColor: "#312e81", cornersDotType: "dot", cornersDotColor: "#4f46e5", background: linear("#e0e7ff", "#f5f3ff", 135) } },
   { id: "royal", name: "Royal", design: { dotsType: "classy", dotsFill: radial("#3b0764", "#6b21a8"), cornersMatchDots: false, cornersSquareType: "square", cornersSquareColor: "#a16207", cornersDotType: "square", cornersDotColor: "#3b0764", background: solid("#fefce8") } },
   { id: "candy", name: "Candy", design: { dotsType: "dots", dotsFill: linear("#db2777", "#7c3aed", 45), cornersMatchDots: false, cornersSquareType: "dot", cornersSquareColor: "#be185d", cornersDotType: "dot", cornersDotColor: "#6d28d9", background: solid("#fdf2f8") } },
-  { id: "emerald-mint", name: "Emerald Mint", design: { dotsType: "extra-rounded", dotsFill: radial("#047857", "#065f46"), cornersMatchDots: false, cornersSquareType: "extra-rounded", cornersSquareColor: "#064e3b", cornersDotType: "dot", cornersDotColor: "#059669", background: linear("#ecfdf5", "#d1fae5", 90) } },
+  { id: "emerald-mint", name: "Emerald Mint", design: { dotsType: "extra-rounded", dotsFill: radial("#047857", "#065f46"), cornersMatchDots: false, cornersSquareType: "extra-rounded", cornersSquareColor: "#064e3b", cornersDotType: "dot", cornersDotColor: "#047857", background: linear("#ecfdf5", "#d1fae5", 90) } },
   { id: "noir", name: "Noir", design: { dotsType: "rounded", dotsFill: solid("#fafafa"), cornersMatchDots: true, cornersSquareType: "extra-rounded", cornersDotType: "dot", background: solid("#0a0a0a") } },
 ];
 
@@ -169,10 +169,26 @@ const readFill = (value: unknown, fallback: Fill): Fill => {
   };
 };
 
+/** Width by height of a PNG, which its first 24 bytes hold; null for everything else. */
+function pngShape(address: string): number | null {
+  const start = "data:image/png;base64,iVBORw0KGgo";
+  if (!address.startsWith(start)) return null;
+  const from = address.indexOf(",") + 1;
+  try {
+    const head = Uint8Array.from(atob(address.slice(from, from + 32)), (sign) => sign.charCodeAt(0));
+    const sides = new DataView(head.buffer);
+    const [width, height] = [sides.getUint32(16), sides.getUint32(20)];
+    return width && height ? width / height : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Makes a complete, safe design out of whatever a browser had stored. */
 export function readDesign(value: unknown): QRDesign {
   const from = record(value);
   const base = DEFAULT_DESIGN;
+  const logo = typeof from.logo === "string" && from.logo.startsWith("data:image/") ? from.logo : null;
   return {
     dotsType: oneOf(from.dotsType, DOT_TYPES.map((entry) => entry.value), base.dotsType),
     dotsFill: readFill(from.dotsFill, base.dotsFill),
@@ -185,8 +201,9 @@ export function readDesign(value: unknown): QRDesign {
     transparentBackground: flag(from.transparentBackground, base.transparentBackground),
     quietZone: Math.round(within(from.quietZone, 0, 10, base.quietZone)),
     errorCorrection: oneOf(from.errorCorrection, ["L", "M", "Q", "H"], base.errorCorrection),
-    logo: typeof from.logo === "string" && from.logo.startsWith("data:image/") ? from.logo : null,
-    logoShape: within(from.logoShape, 0.05, 20, base.logoShape),
+    logo,
+    // The first version of this app noted no shape and drew every logo square. The picture itself knows better.
+    logoShape: within(logo && pngShape(logo), 0.05, 20, within(from.logoShape, 0.05, 20, base.logoShape)),
     logoSize: within(from.logoSize, 0.1, 0.5, base.logoSize),
     logoMargin: Math.round(within(from.logoMargin, 0, 4, base.logoMargin)),
     hideBackgroundDots: flag(from.hideBackgroundDots, base.hideBackgroundDots),

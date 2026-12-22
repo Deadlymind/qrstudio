@@ -1,5 +1,5 @@
-import { contrast } from "@/qr/colour";
-import type { QRDesign } from "@/qr/design";
+import { contrast, standsOut } from "@/qr/colour";
+import { solid, type QRDesign } from "@/qr/design";
 import { box, circle, place, type Outline } from "@/qr/outline";
 import type { Scene } from "@/qr/scene";
 import { finish } from "@/work/steps";
@@ -65,15 +65,33 @@ export type Words = { headline: string; line: string; address: string; /** Wheth
 
 const capHeight = 0.7;
 
+type Colours = { ground: string; text: string };
+const readable = (ground: string): string => (contrast(ground, "#ffffff") >= contrast(ground, ink) ? "#ffffff" : ink);
+
 /** The colours of paper and words. "own" borrows them from the code, if they can be read. */
-export function coloursOf(look: Look, design: QRDesign): { ground: string; text: string } {
+export function coloursOf(look: Look, design: QRDesign): Colours {
   if (look === "yellow") return { ground: yellow, text: ink };
   if (look === "ink") return { ground: ink, text: yellow };
   if (look === "white") return { ground: "#ffffff", text: ink };
   const ground = design.dotsFill.color;
   const wanted = design.transparentBackground ? "#ffffff" : design.background.color;
-  const text = contrast(ground, wanted) >= 4.5 ? wanted : contrast(ground, "#ffffff") >= contrast(ground, ink) ? "#ffffff" : ink;
-  return { ground, text };
+  return { ground, text: contrast(ground, wanted) >= 4.5 ? wanted : readable(ground) };
+}
+
+/** The first of these plain colours that carries the whole pattern; the best of them when none does it well. */
+function carrying(design: QRDesign, colours: readonly string[]): string {
+  const judged = colours.map((color) => {
+    const { contrast: found, side } = standsOut({ ...design, transparentBackground: false, background: solid(color) });
+    return { color, contrast: side === "both" ? 1 : found };
+  });
+  return (judged.find((each) => each.contrast >= 4) ?? judged.reduce((best, each) => (each.contrast > best.contrast ? each : best))).color;
+}
+
+/** A see-through code gets a plain ground of its own where the paper does not carry it: black on black is no code. */
+function laid(scene: Scene, design: QRDesign, { ground, text }: Colours): Scene {
+  if (scene.ground) return scene;
+  const plain = carrying(design, [ground, text, "#ffffff", ink]);
+  return plain === ground ? scene : { ...scene, ground: solid(plain) };
 }
 
 type Area = { x: number; y: number; width: number; height: number };
@@ -112,7 +130,7 @@ function poster(piece: Piece, scene: Scene, design: QRDesign, words: Words, set:
   const code = bleeds ? width : Math.max(20, Math.min(piece.code, width - margin * 2, height * 0.72));
   const x = bleeds ? 0 : rtl ? width - margin - code : margin;
   const y = height - code - (bleeds ? 0 : margin);
-  items.push({ kind: "code", scene, x, y, size: code });
+  items.push({ kind: "code", scene: laid(scene, design, { ground, text }), x, y, size: code });
 
   const inner = width - margin * 2;
   const beside = inner - code - margin * 0.7;
@@ -151,11 +169,12 @@ function poster(piece: Piece, scene: Scene, design: QRDesign, words: Words, set:
 
 /** One face of a tent: words on one side, the code as high as the face on the other. */
 function face(piece: Piece, scene: Scene, design: QRDesign, words: Words, set: Setter, width: number, height: number): Item[] {
-  const { text } = coloursOf(piece.look, design);
+  const colours = coloursOf(piece.look, design);
+  const { text } = colours;
   const items: Item[] = [];
   const margin = height * 0.1;
   const x = words.rtl ? 0 : width - height;
-  items.push({ kind: "code", scene, x, y: 0, size: height });
+  items.push({ kind: "code", scene: laid(scene, design, colours), x, y: 0, size: height });
   const left = words.rtl ? height + margin : margin;
   const inner = width - height - margin * 2;
   const small = height * 0.075;
@@ -213,10 +232,16 @@ function tent(piece: Piece, scene: Scene, design: QRDesign, words: Words, set: S
 }
 
 export type Sticker = { scene: Scene; words: string };
-type SheetPlan = { columns: number; rows: number; perPage: number; wide: number; high: number; left: number; top: number; code: number };
+type SheetPlan = { columns: number; rows: number; perPage: number; wide: number; high: number; left: number; top: number };
+
+/**
+ * How wide a code is on its sticker, quiet zone included. On a round one the corners of the code
+ * itself have to stay inside the circle; its quiet zone may be cut.
+ */
+const codeOn = (piece: Piece, scene: Scene): number => (piece.shape === "round" ? (piece.sticker * 0.64 * scene.size) / Math.max(1, scene.size - scene.quiet * 2) : piece.sticker);
 
 /** How many stickers a sheet takes, and where the first one goes. */
-export function planSheet(piece: Piece, scene: Scene): SheetPlan {
+export function planSheet(piece: Piece): SheetPlan {
   const { width, height } = papers[piece.paper];
   const edge = 8;
   const round = piece.shape === "round";
@@ -225,9 +250,6 @@ export function planSheet(piece: Piece, scene: Scene): SheetPlan {
   const high = piece.sticker + band;
   const columns = Math.max(1, Math.floor((width - edge * 2 + piece.gap) / (wide + piece.gap)));
   const rows = Math.max(1, Math.floor((height - edge * 2 + piece.gap) / (high + piece.gap)));
-  // On a round sticker the corners of the code itself have to stay inside the circle; the quiet zone may be cut.
-  const share = scene.size / Math.max(1, scene.size - scene.quiet * 2);
-  const code = round ? piece.sticker * 0.64 * share : piece.sticker;
   return {
     columns,
     rows,
@@ -236,7 +258,6 @@ export function planSheet(piece: Piece, scene: Scene): SheetPlan {
     high,
     left: (width - columns * wide - (columns - 1) * piece.gap) / 2,
     top: (height - rows * high - (rows - 1) * piece.gap) / 2,
-    code,
   };
 }
 
@@ -244,10 +265,12 @@ export function planSheet(piece: Piece, scene: Scene): SheetPlan {
 export function* stickerPages(piece: Piece, design: QRDesign, stickers: readonly Sticker[], set: Setter, rtl: boolean): Generator<void, Page[]> {
   if (!stickers.length) return [];
   const { width, height } = papers[piece.paper];
-  const plan = planSheet(piece, stickers[0].scene);
+  const plan = planSheet(piece);
   const list = stickers.length === 1 ? Array.from({ length: plan.perPage }, () => stickers[0]) : stickers;
   const round = piece.shape === "round";
-  const ground = design.transparentBackground ? "#ffffff" : design.background.color;
+  const { background, transparentBackground } = design;
+  // A round sticker has one plain colour up to its rim, also when the ground of the code is a gradient.
+  const ground = transparentBackground ? carrying(design, ["#ffffff", ink]) : round && background.mode !== "solid" ? carrying(design, [background.color, background.color2, "#ffffff", ink]) : background.color;
   const pages: Page[] = [];
   const bare = new Map<Scene, Scene>();
   for (let start = 0; start < list.length; start += plan.perPage) {
@@ -263,9 +286,10 @@ export function* stickerPages(piece: Piece, design: QRDesign, stickers: readonly
         scene = bare.get(sticker.scene) ?? { ...sticker.scene, ground: null };
         bare.set(sticker.scene, scene);
       }
-      items.push({ kind: "code", scene, x: x + (plan.wide - plan.code) / 2, y: y + (plan.wide - plan.code) / 2, size: plan.code });
+      const size = codeOn(piece, scene);
+      items.push({ kind: "code", scene, x: x + (plan.wide - size) / 2, y: y + (plan.wide - size) / 2, size });
       if (piece.stickerWords && !round && sticker.words) {
-        const colour = contrast(design.dotsFill.color, ground) >= 3 ? design.dotsFill.color : ink;
+        const colour = contrast(design.dotsFill.color, ground) >= 3 ? design.dotsFill.color : readable(ground);
         const band = plan.high - plan.wide;
         const area = { x: x + plan.wide * 0.08, y: y + plan.wide - plan.wide * 0.02, width: plan.wide * 0.84, height: band * 0.86 };
         write(items, set, sticker.words, area, { weight: 900, colour, lines: 2, most: band * 0.62, rtl, middle: true });
@@ -289,6 +313,6 @@ export function layOut(piece: Piece, scene: Scene, design: QRDesign, words: Word
 export function printedWidth(piece: Piece, scene: Scene): number {
   const { width, height } = papers[piece.paper];
   if (piece.kind === "tent") return (height - flap) / 3;
-  if (piece.kind === "stickers") return planSheet(piece, scene).code;
+  if (piece.kind === "stickers") return codeOn(piece, scene);
   return piece.code > width - width * 0.065 * 1.6 ? width : Math.max(20, Math.min(piece.code, width * 0.87, height * 0.72));
 }

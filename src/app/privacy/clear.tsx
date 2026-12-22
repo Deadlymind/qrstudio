@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
-import { asideOf, readKey, removeKeys, toast, writeKeys } from "@/kit";
+import { asideOf, earlyOf, readKey, removeKeys, toast, writeKeys } from "@/kit";
 import { dropAllDesigns, keepDesign, useSavedDesigns } from "@/studio/saved";
 import { useLocale } from "@/use-locale";
 
-/** What the app was closed with. Open in two tabs, it also keeps the version of the other one. */
-const places = ["studio", "table"].flatMap((name) => [name, asideOf(name)]);
+const copies = [asideOf, earlyOf];
+/** What the app was closed with. Beside it may lie the version of another tab, and what was typed before the page had woken up. */
+const places = ["studio", "table"].flatMap((name) => [name, ...copies.map((copy) => copy(name))]);
 type Drafts = Readonly<Record<string, unknown>>;
 
 /** Shows what this browser has kept, and throws it away. */
@@ -25,7 +26,7 @@ export function ClearSavedWork() {
       active = false;
     };
   }, []);
-  const has = (name: string) => !!drafts && (name in drafts || asideOf(name) in drafts);
+  const has = (name: string) => !!drafts && [name, ...copies.map((copy) => copy(name))].some((place) => place in drafts);
   const nothing = !has("studio") && !has("table") && !designs.length;
   const clear = async () => {
     await removeKeys(places).catch(() => undefined);

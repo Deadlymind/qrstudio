@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DOT_TYPES } from "./design";
 import { encode, type Code } from "./encode";
-import { box, circle, follow, place, trace, type Outline } from "./outline";
+import { box, circle, follow, onPixels, place, trace, type Outline } from "./outline";
 import { high, showpiece, wide } from "./showpiece";
 
 /** The area inside an outline; holes count against it. Curves are taken in small steps. */
@@ -71,6 +71,23 @@ describe("outlines", () => {
       expect(share, value).toBeGreaterThan(0.6);
       expect(share, value).toBeLessThan(1.35);
     }
+  });
+
+  it("fill a picture from edge to edge, with every line on a whole pixel", () => {
+    // Versions 1, 3, 10, 27 and 40 with a border of four squares, in the sizes that are offered.
+    for (const size of [29, 37, 65, 133, 185]) {
+      for (const side of [128, 256, 512, 1000, 1024, 2048, 4096]) {
+        const at = onPixels(size, side);
+        expect([at(0), at(size)], `${size} in ${side}`).toEqual([0, side]);
+        for (let line = 0; line < size; line += 1) {
+          expect(Math.abs(at(line) - (line * side) / size)).toBeLessThanOrEqual(0.5);
+          expect(at(line + 1) - at(line)).toBeGreaterThan(side / size - 1);
+          if (side / size >= 4) expect(Number.isInteger(at(line))).toBe(true);
+        }
+      }
+    }
+    // Inside a square everything keeps its share: 512 pixels for 37 squares put the first two lines at 14 and 28.
+    expect([onPixels(37, 512)(1), onPixels(37, 512)(1.5), onPixels(37, 512)(2)]).toEqual([14, 21, 28]);
   });
 
   it("move and grow without changing shape", () => {

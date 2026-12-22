@@ -11,7 +11,7 @@ import { CodePicture } from "./code-picture";
 import { useDesk } from "./desk";
 import { Bar, groundOf } from "./stage";
 import type { Many } from "./use-many";
-import type { ManyFiles } from "./use-many-files";
+import { leftOut, type ManyFiles } from "./use-many-files";
 
 /** The code of the chosen row. */
 export function ManyPicture({ many }: { many: Many }) {
@@ -35,16 +35,22 @@ export function ManyPicture({ many }: { many: Many }) {
 /** How things are with the rows that can become codes, in a sentence. */
 export function manyState({ ready, seen, bad }: Many): string {
   if (!ready.length) return t("No row can become a code yet.");
-  if (seen < ready.length) return t("Reading them back: {done} of {all}", { done: seen.toLocaleString(locale()), all: ready.length.toLocaleString(locale()) });
+  if (seen < ready.length) return t("Reading the codes back: {done} of {all}", { done: seen.toLocaleString(locale()), all: ready.length.toLocaleString(locale()) });
   if (bad) return plural(bad, "{count} code can't be read in this design.", "{count} codes can't be read in this design.");
   return plural(ready.length, "{count} code made and read back.", "{count} codes made and read back.");
 }
+
+/** How far a file is, in the two steps it takes. */
+const progress = ({ step, done, all }: NonNullable<ManyFiles["task"]>): string => {
+  const values = { done: done.toLocaleString(locale()), all: all.toLocaleString(locale()) };
+  return step === "reading" ? t("Reading the codes back: {done} of {all}", values) : t("Making the files: {done} of {all}", values);
+};
 
 /** Where all the codes leave the page. */
 export function ManyExport({ files }: { files: ManyFiles }) {
   useLocale();
   const { doc } = useDesk();
-  const { format, setFormat, task, stop, none, zip, sheets, pages } = files;
+  const { format, setFormat, task, stop, none, left, zip, sheets, pages } = files;
   return (
     <div className="export">
       <Choices
@@ -61,7 +67,7 @@ export function ManyExport({ files }: { files: ManyFiles }) {
         {task ? (
           <>
             <progress max={task.all} value={task.done} aria-label="Progress" />
-            <span data-user-content="">{t("{done} of {all}", { done: task.done.toLocaleString(locale()), all: task.all.toLocaleString(locale()) })}</span>
+            <span data-user-content="">{progress(task)}</span>
           </>
         ) : null}
         {/* The same button starts and stops, so that whoever uses the keys keeps their place. */}
@@ -70,6 +76,11 @@ export function ManyExport({ files }: { files: ManyFiles }) {
           {task ? "Stop" : "Download ZIP"}
         </button>
       </div>
+      {left && !none ? (
+        <p className="note" data-user-content="">
+          {leftOut(left)}
+        </p>
+      ) : null}
       <div className="export-more">
         <button type="button" className="btn-text" disabled={none || !!task} onClick={once(sheets)}>
           Download sticker sheet
@@ -88,10 +99,10 @@ export function ManyExport({ files }: { files: ManyFiles }) {
 /** The same beside the small picture at the top of a phone. */
 export function ManyBar({ many, files }: { many: Many; files: ManyFiles }) {
   useLocale();
-  const { task, none, zip } = files;
+  const { task, stop, none, zip } = files;
   return (
-    <Bar label={task ? t("Making the file…") : t("Download ZIP")} off={none} run={zip}>
-      <p data-user-content="">{task ? t("{done} of {all}", { done: task.done.toLocaleString(locale()), all: task.all.toLocaleString(locale()) }) : manyState(many)}</p>
+    <Bar label={task ? t("Stop") : t("Download ZIP")} off={none} run={task ? stop : zip}>
+      <p data-user-content="">{task ? progress(task) : manyState(many)}</p>
     </Bar>
   );
 }

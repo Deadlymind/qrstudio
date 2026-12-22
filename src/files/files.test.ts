@@ -5,6 +5,7 @@ import { encode } from "@/qr/encode";
 import { box } from "@/qr/outline";
 import { buildScene } from "@/qr/scene";
 import { letterOf, parseTable, readTable, separatorOf, textOf } from "./csv";
+import { withDensity } from "./density";
 import { pagesToPdf } from "./pdf";
 import { crc32, namer, zip } from "./zip";
 
@@ -23,14 +24,43 @@ describe("tables", () => {
     expect(textOf(file(0xff, 0xfe, 0x28, 0x67))).toBe("木");
     expect(textOf(file(0xfe, 0xff, 0x67, 0x28))).toBe("木");
   });
+  it("come from countries with other letters", () => {
+    const file = (...bytes: number[]) => new Uint8Array(bytes).buffer;
+    // The bytes that Excel writes for "Имя" in Russia and for "Łódź" in Poland, looked up with .NET.
+    expect(textOf(file(0xc8, 0xec, 0xff), "ru")).toBe("Имя");
+    expect(textOf(file(0xa3, 0xf3, 0x64, 0x9f), "pl")).toBe("Łódź");
+    // No western word has three accents in a row, so this is Russian on an English page too.
+    expect(textOf(new Uint8Array([0xc8, 0xec, 0xff, 0x3b, ...new TextEncoder().encode("https://example.com/")]).buffer)).toBe("Имя;https://example.com/");
+    expect(textOf(file(0x43, 0x61, 0x66, 0xe9), "de")).toBe("Café");
+  });
+  it("may name their separator, and end their lines in any way", () => {
+    expect(readTable("sep=;\r\nName;Link\r\nOak, old;example.com")).toMatchObject({ head: ["Name", "Link"], rows: [["Oak, old", "example.com"]] });
+    expect(parseTable("Name;Link\rOak;x\rElm;y")).toEqual([["Name", "Link"], ["Oak", "x"], ["Elm", "y"]]);
+  });
+  it("keep the spaces that are part of a cell", () => {
+    expect(parseTable('a, b ,"  c " , d')).toEqual([["a", "b", "  c ", "d"]]);
+    expect(parseTable("a\t b\tc ")).toEqual([["a", " b", "c "]]);
+  });
   it("find out what stands between the columns", () => {
     expect([separatorOf("a;b;c\n1,5;2;3\n"), separatorOf("a\tb\n1\t2"), separatorOf("one\ntwo"), separatorOf('"a;b",c\n"d;e",f')]).toEqual([";", "\t", ",", ","]);
   });
   it("tell headings from data", () => {
-    expect(readTable("Name,Link\nOak,https://example.com")).toEqual({ head: ["Name", "Link"], rows: [["Oak", "https://example.com"]] });
-    expect(readTable("example.com/a\nexample.com/b")).toEqual({ head: ["A"], rows: [["example.com/a"], ["example.com/b"]] });
-    expect(readTable("Name,,Link\nOak,x")).toEqual({ head: ["Name", "B", "Link"], rows: [["Oak", "x", ""]] });
-    expect(readTable("  \n ")).toEqual({ head: [], rows: [] });
+    expect(readTable("Name,Link\nOak,https://example.com")).toMatchObject({ head: ["Name", "Link"], rows: [["Oak", "https://example.com"]] });
+    expect(readTable("example.com/a\nexample.com/b")).toMatchObject({ head: ["A"], rows: [["example.com/a"], ["example.com/b"]] });
+    expect(readTable("Name,,Link\nOak,x")).toMatchObject({ head: ["Name", "B", "Link"], rows: [["Oak", "x", ""]] });
+    expect(readTable("  \n ")).toMatchObject({ head: [], rows: [] });
+  });
+  it("lose no first line that is no heading", () => {
+    expect(readTable("Table 1\nTable 2\nTable 3").rows).toEqual([["Table 1"], ["Table 2"], ["Table 3"]]);
+    expect(readTable("Alice\nBob\nCarol").rows).toHaveLength(3);
+    // What stands above links and is none itself can only be a heading, in whatever language.
+    expect(readTable("Meine Seiten\nexample.com/a\nmünchen.de/b")).toMatchObject({ head: ["Meine Seiten"], rows: [["example.com/a"], ["münchen.de/b"]] });
+    expect(readTable("Titel;Tag\nMarkt;16.5.2027 19:30")).toMatchObject({ head: ["Titel", "Tag"], rows: [["Markt", "16.5.2027 19:30"]] });
+    expect(readTable("Name\nAlice\nBob", { knows: (cell) => cell === "Name" })).toMatchObject({ head: ["Name"], rows: [["Alice"], ["Bob"]] });
+    // Whoever looks at the table knows best.
+    expect(readTable("Name,Link\nOak,x", { heading: false })).toMatchObject({ head: ["A", "B"], rows: [["Name", "Link"], ["Oak", "x"]] });
+    expect(readTable("Alice\nBob", { heading: true })).toMatchObject({ head: ["Alice"], rows: [["Bob"]], named: true });
+    expect(readTable("Alice", { heading: true })).toMatchObject({ rows: [["Alice"]], named: false });
   });
   it("name columns like a spreadsheet", () => {
     expect([0, 25, 26, 701, 702].map(letterOf)).toEqual(["A", "Z", "AA", "ZZ", "AAA"]);
@@ -77,6 +107,28 @@ describe("zip files", () => {
       "Wi-Fi Slow but kind.png",
       `${"a".repeat(60)}.svg`,
     ]);
+  });
+  it("have names that every system takes", () => {
+    const name = namer();
+    // No emoji is cut in half, and Windows keeps a few names for itself.
+    expect(name(`${"a".repeat(59)}🎷🎷`, "png", "x")).toBe(`${"a".repeat(59)}🎷.png`);
+    expect([name("CON", "png", "x"), name("nul", "svg", "x"), name("Com1", "png", "x"), name("Console", "png", "x")]).toEqual(["_CON.png", "_nul.svg", "_Com1.png", "Console.png"]);
+    // A sign that turns the direction of writing could make "gnp.exe" look like "exe.png".
+    expect(name("menu\u202Egnp\u0007", "png", "x")).toBe("menugnp.png");
+  });
+});
+
+describe("pictures", () => {
+  it("say how large they are to be printed", () => {
+    // 1024 pixels on 12 cm are 8533 to the metre and 217 to the inch.
+    const png = withDensity(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, ...new Array(17).fill(0), 7, 7]), 1024, 0.12);
+    expect([...png.subarray(33, 50)]).toEqual([0, 0, 0, 9, 112, 72, 89, 115, 0, 0, 0x21, 0x55, 0, 0, 0x21, 0x55, 1]);
+    expect(new DataView(png.buffer).getUint32(50)).toBe(crc32(png.subarray(37, 50)));
+    expect([...png.subarray(54)]).toEqual([7, 7]);
+    const head = [0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1];
+    expect([...withDensity(new Uint8Array([...head, 0, 0, 1, 0, 1, 0, 0, 9]), 1024, 0.12)]).toEqual([...head, 1, 0, 217, 0, 217, 0, 0, 9]);
+    // Whatever begins in another way is left alone.
+    expect([...withDensity(new Uint8Array([82, 73, 70, 70]), 1024, 0.12)]).toEqual([82, 73, 70, 70]);
   });
 });
 

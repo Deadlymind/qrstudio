@@ -1,6 +1,6 @@
 import type { Outline } from "@/qr/outline";
 import type { Scene } from "@/qr/scene";
-import { pathData, sceneMarkup } from "@/qr/svg";
+import { pathData, sceneMarkup, svgNames } from "@/qr/svg";
 
 /** A sheet of paper in millimetres with things on it, before it becomes an SVG or a PDF. */
 export type Item =
@@ -33,12 +33,13 @@ export function pageMarkup(page: Page, id = "p"): string {
       }
       const scale = item.size / item.scene.size;
       const place = item.turned ? `translate(${short(item.x + item.size)} ${short(item.y + item.size)}) scale(${-scale})` : `translate(${short(item.x)} ${short(item.y)}) scale(${scale})`;
-      body += `<use href="#${name}" transform="${place}"/>`;
+      // The old way to write it, which every drawing program knows.
+      body += `<use xlink:href="#${name}" transform="${place}"/>`;
     }
   }
   return `${defs ? `<defs>${defs}</defs>` : ""}${body}`;
 }
 
 export function pageToSvg(page: Page, title: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${page.width} ${page.height}" width="${page.width}mm" height="${page.height}mm"><title>${escape(title)}</title>${pageMarkup(page)}</svg>\n`;
+  return `<svg ${svgNames} viewBox="0 0 ${page.width} ${page.height}" width="${page.width}mm" height="${page.height}mm"><title>${escape(title)}</title>${pageMarkup(page)}</svg>\n`;
 }

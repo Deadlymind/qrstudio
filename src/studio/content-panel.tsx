@@ -4,9 +4,10 @@ import { useId, useState } from "react";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { Choices, Tick } from "@/parts/controls";
-import { CONTENT_TYPE_MAP, CONTENT_TYPES, type ContentType, type FieldDef } from "@/qr/content";
+import { CONTENT_TYPE_MAP, CONTENT_TYPES, problemOf, type ContentType, type FieldDef } from "@/qr/content";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
+import { ZoneNote } from "./zone-note";
 
 const kindIcons: Record<ContentType, LucideIcon> = {
   url: Globe,
@@ -32,7 +33,7 @@ export function ContentPanel() {
   const { doc, edit, shown, pickCode } = useDesk();
   const { type, contents } = doc;
   const values = contents[type];
-  const { errors, empty } = shown.result;
+  const { result } = shown;
   const change = (key: string, value: string) =>
     edit((now) => ({ ...now, contents: { ...now.contents, [now.type]: { ...now.contents[now.type], [key]: value } } }), `${type}.${key}`);
   const allDay = type === "event" && values.allDay === "true";
@@ -45,10 +46,11 @@ export function ContentPanel() {
       <Choices legend="QR code type" quiet look="kinds" value={type} options={kinds} onChange={(next) => edit((now) => ({ ...now, type: next }))} />
       <div className="fields">
         {fields.map((field) => (
-          <Field key={`${type}.${field.key}`} field={field} value={values[field.key] ?? ""} error={empty ? undefined : errors[field.key]} allDay={allDay} onChange={(value) => change(field.key, value)} />
+          <Field key={`${type}.${field.key}`} field={field} value={values[field.key] ?? ""} error={result.empty ? undefined : problemOf(type, result, t, field.key)} allDay={allDay} onChange={(value) => change(field.key, value)} />
         ))}
       </div>
       {type === "geo" ? <Here /> : null}
+      {type === "event" && !allDay ? <ZoneNote /> : null}
       <button type="button" className="btn-line read-code" onClick={pickCode}>
         <ScanLine size={20} strokeWidth={2.25} aria-hidden />
         Read a code from a picture
@@ -110,7 +112,7 @@ function Field({ field, value, error: wrong, allDay, onChange }: { field: FieldD
         </span>
       )}
       {error ? (
-        <p className="error" id={`${id}-error`}>
+        <p className="error" id={`${id}-error`} data-user-content="">
           {error}
         </p>
       ) : null}

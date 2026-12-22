@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyTemplate, DEFAULT_DESIGN, TEMPLATES } from "@/qr/design";
+import { contrast } from "@/qr/colour";
+import { applyTemplate, DEFAULT_DESIGN, solid, TEMPLATES, type QRDesign } from "@/qr/design";
 import { encode, type Code } from "@/qr/encode";
 import { box, follow, type Outline } from "@/qr/outline";
 import { buildScene } from "@/qr/scene";
@@ -128,13 +129,51 @@ describe("sheets", () => {
   });
 
   it("put as many stickers on a sheet as fit", () => {
-    const plan = planSheet({ ...defaultPiece, kind: "stickers", sticker: 50, gap: 4 }, scene);
+    const plan = planSheet({ ...defaultPiece, kind: "stickers", sticker: 50, gap: 4 });
     expect([plan.columns, plan.rows]).toEqual([3, 5]);
     expect(sheet({ kind: "stickers" })[0].items.filter(({ kind }) => kind === "code")).toHaveLength(15);
     const many = Array.from({ length: 32 }, (_, at) => ({ scene, words: `Tree ${at}` }));
     const pages = finish(stickerPages({ ...defaultPiece, kind: "stickers", stickerWords: true }, DEFAULT_DESIGN, many, set, false));
-    const { perPage } = planSheet({ ...defaultPiece, kind: "stickers", stickerWords: true }, scene);
+    const { perPage } = planSheet({ ...defaultPiece, kind: "stickers", stickerWords: true });
     expect(pages).toHaveLength(Math.ceil(32 / perPage));
+  });
+
+  it("carry a see-through code on every paper", () => {
+    for (const color of ["#000000", "#ffffff", "#ffd22e", "#1e3a8a", "#888888"]) {
+      const design: QRDesign = { ...DEFAULT_DESIGN, dotsFill: solid(color), transparentBackground: true };
+      const bare = buildScene(encode("https://example.com/soup", "M") as Code, design);
+      for (const kind of ["poster", "tent", "stickers"] as const) {
+        for (const look of ["yellow", "white", "ink", "own"] as const) {
+          for (const shape of ["square", "round"] as const) {
+            const { items } = layOut({ ...defaultPiece, kind, look, shape, code: 120 }, bare, design, words, set)[0];
+            const at = items.findIndex((item) => item.kind === "code");
+            const code = items[at];
+            const paper = items.slice(0, at).findLast((item) => item.kind === "shape" && bounds(item.outline).right - bounds(item.outline).left >= 49);
+            if (code.kind !== "code" || paper?.kind !== "shape") throw new Error("no code");
+            expect(contrast(color, code.scene.ground?.color ?? paper.colour), `${color} on ${look}, ${kind}, ${shape}`).toBeGreaterThanOrEqual(4);
+          }
+        }
+      }
+    }
+    // Where the paper carries the code, nothing is put between them.
+    const see = { ...DEFAULT_DESIGN, transparentBackground: true };
+    const [poster] = layOut({ ...defaultPiece, look: "yellow" }, buildScene(encode("x", "M") as Code, see), see, words, set);
+    expect(poster.items.find((item) => item.kind === "code")).toMatchObject({ scene: { ground: null } });
+  });
+
+  it("keep the corners of every code inside its round sticker", () => {
+    // A row with a short link may stand above one with a long one: 21 squares wide, then 57.
+    const many = ["a", "https://example.com/".padEnd(200, "x")].map((content) => ({ scene: buildScene(encode(content, "M") as Code, DEFAULT_DESIGN), words: "" }));
+    const piece: Piece = { ...defaultPiece, kind: "stickers", shape: "round" };
+    const [page] = finish(stickerPages(piece, DEFAULT_DESIGN, many, set, false));
+    const codes = page.items.filter((item) => item.kind === "code");
+    expect(codes.map((item) => item.scene.size)).toEqual([29, 65]);
+    for (const { scene: made, size } of codes) {
+      const corner = ((made.size - made.quiet * 2) / made.size) * size * Math.SQRT1_2;
+      expect(corner).toBeLessThan(piece.sticker / 2 - 1);
+      // And they are all printed equally large.
+      expect(((made.size - made.quiet * 2) / made.size) * size).toBeCloseTo(32, 5);
+    }
   });
 
   it("borrow colours from the code only where the words stay readable", () => {
@@ -150,5 +189,8 @@ describe("sheets", () => {
     expect(svg).toContain("<title>Soup &#38; &#34;bread&#34;</title>");
     expect(svg.split("<g id=").length - 1).toBe(1);
     expect(svg.split("<use ").length - 1).toBe(15);
+    // Older drawing programs know only this way to point at something.
+    expect(svg).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
+    expect(svg.split('<use xlink:href="#p1"').length - 1).toBe(15);
   });
 });
