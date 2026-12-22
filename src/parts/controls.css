@@ -80,11 +80,11 @@
 /*
   Rows without gaps: twelve tiles stand in rows of six, four, three or two, eight in
   fours or twos, six in one row, threes or twos. The first of these that leaves room for
-  the longest word (--tile) is taken. Each line below is the width of a tile in such a
-  row, and next to nothing as long as a longer row still fits.
+  the picture and the longest word is taken. Each line below is the width of a tile in
+  such a row, and next to nothing as long as a longer row still fits.
 */
 .choices-tiles {
-  --tile: 62px;
+  --tile: max(var(--word) + 2px, 56px);
   --gap: 4px;
 }
 .choices-tiles .choices-row {
@@ -135,16 +135,6 @@
 .choices-tiles .choice svg {
   width: auto;
   height: 50px;
-}
-/* Languages with long words get fewer and wider tiles. */
-html:not(:is([lang="en"], [lang="ja"], [lang="ko"], [lang="zh"], [lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="vi"])) .choices-tiles {
-  --tile: 100px;
-}
-html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .choices-tiles {
-  --tile: 80px;
-}
-html:is([lang="de"], [lang="ru"], [lang="uk"]) .choices-tiles {
-  --tile: 116px;
 }
 
 /* What will come out of the printer, small, on the wall it may hang on. */

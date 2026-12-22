@@ -1,6 +1,9 @@
 "use client";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { t } from "@/i18n";
 import { fullHex, isHex } from "@/qr/colour";
+import { useLocale } from "@/use-locale";
+import { longestWord } from "./girth";
 import "./controls.css";
 
 /** Everything a visitor sets. Built on the browser's own fields, so keys, focus and screen readers work as people expect. */
@@ -26,9 +29,12 @@ export function Choices<T extends string>({
   look?: "cells" | "tiles" | "swatches" | "kinds" | "sheets";
   describedBy?: string;
 }) {
+  useLocale();
   const name = useId();
+  // How many tiles stand in a row depends on the longest word below them, in the visitor's language.
+  const room = look === "tiles" ? ({ "--word": `${longestWord(options.map((option) => t(option.label)))}px` } as CSSProperties) : undefined;
   return (
-    <fieldset className={`choices choices-${look}`} aria-describedby={describedBy}>
+    <fieldset className={`choices choices-${look}`} style={room} aria-describedby={describedBy}>
       <legend className={quiet ? "unseen" : undefined}>{legend}</legend>
       <div className="choices-row">
         {options.map((option) => (

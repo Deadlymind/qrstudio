@@ -142,7 +142,12 @@ function Colours() {
       {transparentBackground ? null : <FillFields legend="Background" colour="Background colour" fill={background} onChange={(next) => restyle({ background: next }, "ground colour")} />}
       <div>
         <Tick label="Transparent background" checked={transparentBackground} onChange={(next) => restyle({ transparentBackground: next })} />
-        <Tick label="Corners in the colour of the pattern" checked={cornersMatchDots} onChange={(next) => restyle({ cornersMatchDots: next })} />
+        <Tick
+          label="Corners in the colour of the pattern"
+          checked={cornersMatchDots}
+          // Nothing jumps: corners of their own begin in the colour they had.
+          onChange={(next) => restyle(next ? { cornersMatchDots: true } : { cornersMatchDots: false, cornersSquareColor: dotsFill.color, cornersDotColor: dotsFill.color })}
+        />
       </div>
       {cornersMatchDots ? null : (
         <div className="colours">

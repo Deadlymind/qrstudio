@@ -10,7 +10,7 @@ Type a link and get a QR code that says from how far away it reads. Give it colo
 
 - **Codes that never expire.** The content itself is in the squares: links, text, Wi-Fi, email, phone, SMS, WhatsApp, contacts, places and events. No forwarding service in between, no account, no watermark.
 - **An honest line under every code.** "Reads from about 3 m when printed 12 cm wide." Both figures can be set, and each moves the other. They are measured, not guessed: a computed phone camera photographs the code smaller and smaller until a decoder no longer reads it.
-- **Six hard photographs.** Far away, out of focus, from the side, in the dark, round a cup, dirty. For each one it shows whether the code still reads and how much further it could go. When one fails, the app tries out changes and offers only those that really pass.
+- **Six hard photographs.** Far away, blurred, tilted, in the dark, round a cup, dirty. For each one it shows whether the code still reads and how much further it could go. When one fails, the app tries out changes and offers only those that really pass.
 - **A look of your own.** Eight patterns, corners of their own, gradients, transparent ground, twelve templates, nine palettes, and a logo that is never allowed to cover more than the code can repair.
 - **Things to print.** Poster, table tent and sticker sheet on A3, A4, A5 or Letter with your own words, as PDF or SVG. Words become outlines, so they look the same on every computer and in every script.
 - **Many at once.** Paste a table or open a CSV file, say which column holds what, and get up to 2000 codes as a ZIP or on sticker sheets. Every code is read back before you get it.

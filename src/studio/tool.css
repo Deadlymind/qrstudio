@@ -91,6 +91,9 @@
 .details {
   border-top: 5px solid var(--rule);
 }
+.content {
+  container: content / inline-size;
+}
 /* Short words in cells: two by two where one row has no room. */
 .details {
   container: details / inline-size;
@@ -113,8 +116,19 @@
 .fields > .tick {
   grid-column: 1 / -1;
 }
-.field-half {
+/* Two in a row where a phone number, a name or a kind of security fits into half of it; a date needs more. */
+.field-short {
   grid-column: auto;
+}
+@container content (min-width: 400px) {
+  .field-half {
+    grid-column: auto;
+  }
+}
+@container content (max-width: 519px) {
+  .field-half:has([type="datetime-local"]) {
+    grid-column: 1 / -1;
+  }
 }
 .here {
   display: grid;

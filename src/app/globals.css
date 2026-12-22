@@ -82,6 +82,13 @@ html:is([lang="ur"], [lang="hi"], [lang="bn"]) {
 html[lang="vi"] {
   --font: system-ui, "Segoe UI", Roboto, sans-serif;
 }
+/* Lines end between phrases in Japanese and between words in Korean, not inside them. */
+html[lang="ja"] body {
+  word-break: auto-phrase;
+}
+html[lang="ko"] body {
+  word-break: keep-all;
+}
 /* Three times the language, to be heard above language.css. */
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])[lang][lang][lang]
   :is(body, h1, h2, h3, h4, p, a, button, summary, select, input, textarea, label, dt, dd, th, td) {

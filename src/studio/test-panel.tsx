@@ -17,7 +17,7 @@ import { distance, measure, useUnits, width as printed, type Units } from "./uni
 type Entry = { passed: boolean; photo: Picture; limit?: number | null };
 type Bench = { key: string; entries: Partial<Record<TrialId, Entry>>; done: boolean };
 
-const titles: Record<TrialId, string> = { far: "Far away", blur: "Out of focus", tilt: "From the side", dark: "In the dark", round: "Round a cup", dirt: "Dirty" };
+const titles: Record<TrialId, string> = { far: "Far away", blur: "Blurred", tilt: "Tilted", dark: "In the dark", round: "Round a cup", dirt: "Dirty" };
 const about: Record<TrialId, string> = {
   far: "The camera of a phone sees less of a code the further away it is.",
   blur: "The camera has not focused yet, or its lens is greasy. Measured in squares of the code.",

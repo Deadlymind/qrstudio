@@ -25,7 +25,7 @@ export const questions: readonly Question[] = [
   {
     id: "styled",
     q: "Will a coloured or styled QR code still scan?",
-    a: "Usually, as long as the pattern is clearly darker than the background. Under Test you see six hard photographs of your own code: from far away, out of focus, from the side, in the dark, round a cup and dirty. If one of them fails, QRStudio tries out what helps and offers the change that really does.",
+    a: "Usually, as long as the pattern is clearly darker than the background. Under Test you see six hard photographs of your own code: from far away, blurred, tilted, in the dark, round a cup and dirty. If one of them fails, QRStudio tries out what helps and offers the change that really does.",
   },
   {
     id: "logo",

@@ -63,7 +63,7 @@
 }
 .street-view {
   direction: ltr;
-  margin-top: 8px;
+  margin-top: 32px;
   cursor: ew-resize;
   touch-action: pan-y;
   user-select: none;

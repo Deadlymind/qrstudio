@@ -66,7 +66,7 @@ function Field({ field, value, error, allDay, onChange }: { field: FieldDef; val
   const common = { id, "aria-invalid": error ? true : undefined, "aria-describedby": described, "aria-required": required || undefined } as const;
   const days = allDay && kind === "datetime-local";
   return (
-    <div className={half ? "field field-half" : "field"}>
+    <div className={half ? (kind === "number" ? "field field-short" : "field field-half") : "field"}>
       <label htmlFor={id}>{label}</label>
       {kind === "textarea" ? (
         <textarea {...common} rows={field.key === "text" ? 5 : 3} value={value} placeholder={placeholder} maxLength={maxLength} dir="auto" onChange={(event) => onChange(event.currentTarget.value)} />

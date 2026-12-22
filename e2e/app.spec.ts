@@ -221,7 +221,8 @@ test("too much content and impossible numbers get an answer, not a broken code",
   await expect(out.getByText("This is more than one QR code can hold. Shorten it, or lower the error correction.")).toBeVisible();
   await bring(page, page.locator("#studio"));
   await expect(out.locator(".export .note")).toHaveText("Too much content for one QR code");
-  await out.getByRole("button", { name: "Download PNG" }).click();
+  // It looks switched off, but whoever presses it all the same is told why.
+  await out.getByRole("button", { name: "Download PNG" }).click({ force: true });
   await expect(page.locator(".k-toasts").getByText("Too much content for one QR code")).toBeVisible();
   await shoot(page, "too-long.desktop");
   await choose(page, "Low");
@@ -347,7 +348,8 @@ test("makes a code for every row of a table", async ({ page }) => {
   await tab(page, "Many").click();
   // It opens with an example that is already made and read back.
   await expect(page.getByText("Nine trees of a park, as an example.")).toBeVisible();
-  await expect(page.getByText("9 codes made and read back.")).toBeVisible({ timeout: 40_000 });
+  const state = page.locator(".many-state");
+  await expect(state).toHaveText("9 codes made and read back.", { timeout: 40_000 });
   await page.getByRole("button", { name: "Eaten by the goat" }).click();
   expect(await readScreen(page)).toBe("https://example.com/trees/goat");
   await still(page);
@@ -361,7 +363,7 @@ test("makes a code for every row of a table", async ({ page }) => {
   await tab(page, "Code").click();
   await out.getByRole("spinbutton", { name: "Size" }).fill("300");
   await tab(page, "Many").click();
-  await expect(page.getByText("9 codes made and read back.")).toBeVisible({ timeout: 400 });
+  await expect(state).toHaveText("9 codes made and read back.", { timeout: 400 });
   expect(files).toHaveLength(9);
   expect(await read(page, files[7].bytes)).toBe("https://example.com/trees/goat");
   const sheet = await saved(page, () => out.getByRole("button", { name: "Download sticker sheet" }).click());
@@ -404,6 +406,9 @@ test("reads a code from a picture and gives it a new look", async ({ page }) => 
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Read a code from a picture" }).click()]);
   await chooser.setFiles({ name: "photo.png", mimeType: "image/png", buffer: old.bytes });
   await expect(page.getByRole("textbox", { name: "Network name (SSID)" })).toHaveValue("Slow but kind");
+  // What was said before about starting anew gives way to the news.
+  await expect(page.locator(".k-toasts").getByText("Read the code")).toBeVisible();
+  await expect(page.locator(".k-toasts").getByText("Started a new code")).toHaveCount(0);
   await choose(page, "Sunset");
   expect(await readScreen(page)).toBe("WIFI:T:WPA;S:Slow but kind;P:please-be-patient;;");
   await bring(page, page.locator("#studio"));
@@ -413,6 +418,34 @@ test("reads a code from a picture and gives it a new look", async ({ page }) => 
   const [again] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Read a code from a picture" }).click()]);
   await again.setFiles(samples.image());
   await expect(page.getByText("No code found in this picture")).toBeVisible({ timeout: 20_000 });
+});
+
+/** Fields too narrow for what belongs in them: the example, the chosen security, a date. */
+const cramped = (page: Page) =>
+  page.locator(".fields").evaluate((box) => {
+    const pen = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+    return [...box.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select")].flatMap((field) => {
+      const { fontWeight, fontSize, fontFamily, paddingLeft, paddingRight } = getComputedStyle(field);
+      const dated = field.type.startsWith("date");
+      const text = field instanceof HTMLSelectElement ? field.selectedOptions[0].text : dated ? "12/22/2026, 09:00 PM" : field.placeholder;
+      pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+      const [wanted, room] = [pen.measureText(text).width, field.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight) - (dated ? 22 : 0)];
+      return wanted > room ? [`"${text}" needs ${Math.round(wanted)} px and has ${Math.round(room)}`] : [];
+    });
+  });
+
+test("all ten kinds have fields that hold what belongs in them", async ({ page }) => {
+  for (const size of ["desktop", "phone"] as const) {
+    await open(page, size);
+    for (const kind of ["Website", "Text", "Wi-Fi", "Email", "Phone", "SMS", "WhatsApp", "Contact", "Location", "Event"]) {
+      await choose(page, kind);
+      expect(await cramped(page), `${kind}, ${size}`).toEqual([]);
+      if (kind !== "Contact" && kind !== "Event") continue;
+      await bring(page, page.locator("#studio"));
+      await shoot(page, `${kind.toLowerCase()}.${size}`);
+    }
+    expect(await overflow(page)).toEqual([]);
+  }
 });
 
 test("a logo never covers more than the code can repair", async ({ page }) => {
@@ -451,6 +484,7 @@ test("keeps designs under a name", async ({ page }) => {
   await shoot(page, "saved.desktop");
   await box.getByRole("button", { name: "Delete" }).first().click();
   await expect(box.getByText("Deleted Kitchen door (copy)")).toBeVisible();
+  await expect(box.getByText("Saved Kitchen door (copy)")).toHaveCount(0);
   await expect(box.getByRole("button", { name: "Undo" })).toBeFocused();
   await shoot(page, "saved-deleted.desktop");
   await page.keyboard.press("Enter");

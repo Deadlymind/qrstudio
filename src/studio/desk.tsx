@@ -156,7 +156,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     fill(found.type, found.values);
     setMode("code");
     toast.success(t("Read the code"), {
-      id: "read",
+      id: "code",
       description: found.exact ? t("Its content is in the fields. Give it a new look, the content stays the same.") : t("Its content is in the fields. The new code says the same in slightly different characters."),
       action: { label: t("Undo"), onClick: () => set(before) },
     });
@@ -173,13 +173,13 @@ export function Desk({ address, first, children }: { address: string; first: Rea
       return;
     }
     if (wanted === "logo") return void (await addLogo(file));
-    toast.info(t("Looking for a code in the picture…"), { id: "read" });
+    toast.info(t("Looking for a code in the picture…"), { id: "code" });
     const text = await readPicture(file).catch(() => null);
     if (text) return takeText(text);
-    toast.dismiss("read");
+    toast.dismiss("code");
     // A picture without a code that nobody asked to be read can only be meant as a logo.
     if (wanted !== "code") return void (await addLogo(file));
-    toast.error(t("No code found in this picture"), { id: "read", description: t("Cut it out closer, or take the photograph straight on and in better light.") });
+    toast.error(t("No code found in this picture"), { id: "code", description: t("Cut it out closer, or take the photograph straight on and in better light.") });
   };
 
   const intake = useIntake({
@@ -248,7 +248,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
   const startNew = () => {
     set(newDoc());
     setMode("code");
-    toast.info(t("Started a new code"), { id: "new", action: { label: t("Undo"), onClick: () => set(doc) } });
+    toast.info(t("Started a new code"), { id: "code", action: { label: t("Undo"), onClick: () => set(doc) } });
   };
 
   const openSaved = (saved: SavedDesign) => {

@@ -18,9 +18,10 @@ const kinds: readonly { value: PieceKind; label: string }[] = [
 /** An empty sheet, until there is something to show on it. */
 const blank = `<path fill="#fff" d="M20 ${field.height * 0.09}h60v${field.height * 0.82}H20z"/>`;
 const paperOptions = (Object.keys(papers) as Paper[]).map((value) => ({ value, label: value, asIs: value !== "Letter" }));
+/** With an edge, because white stands on white here and black on black at night. */
 const swatch = (ground: string, text: string) => (
   <svg viewBox="0 0 4 4" aria-hidden="true">
-    <path fill={ground} d="M0 0h4v4H0z" />
+    <path fill={ground} stroke="currentColor" strokeWidth="0.16" d="M.08.08h3.84v3.84H.08z" />
     <path fill={text} d="M1 1h2v2H1z" />
   </svg>
 );

@@ -51,14 +51,17 @@ export function SavedDialog() {
   );
 }
 
-type News = { good: boolean; text: string };
+/** Only the latest is shown, at the form or at the design it is about. */
+type News = { at: string; good: boolean; text: string };
+const form = "form";
 
 /** What has just happened. It stands where it happened, because nothing outside an open dialog can be reached. */
-function Told({ news }: { news: News | null }) {
+function Told({ news, at }: { news: News | null; at: string }) {
+  const mine = news?.at === at ? news : null;
   return (
     <p className="saved-news" role="status" data-user-content="">
-      {news ? news.good ? <Check size={20} strokeWidth={4} aria-hidden /> : <span className="hazard" aria-hidden="true" /> : null}
-      {news?.text}
+      {mine ? mine.good ? <Check size={20} strokeWidth={4} aria-hidden /> : <span className="hazard" aria-hidden="true" /> : null}
+      {mine?.text}
     </p>
   );
 }
@@ -72,6 +75,7 @@ function Contents({ close }: { close: () => void }) {
   // Deleted ones keep their place until the dialog closes, with a way back.
   const [dropped, setDropped] = useState<readonly SavedDesign[]>([]);
   const [returned, setReturned] = useState<string | null>(null);
+  const tell = (at: string, wrong: string | null, text?: string) => setNews(wrong ? { at, good: false, text: wrong } : text ? { at, good: true, text } : null);
   const gone = dropped.filter((entry) => !list.some((each) => each.id === entry.id));
   const shown = gone.length ? [...list, ...gone].sort(newestFirst) : list;
   const known = doc.saved && list.some((entry) => entry.id === doc.saved?.id) ? doc.saved : null;
@@ -80,7 +84,7 @@ function Contents({ close }: { close: () => void }) {
     const before = asNew ? undefined : list.find((entry) => entry.id === known?.id);
     const design = versionOf({ name: wanted, contentType: doc.type, content: doc.contents[doc.type], design: doc.design }, before);
     const wrong = attempt(() => keepDesign(design));
-    setNews(wrong ? { good: false, text: wrong } : { good: true, text: t(before ? "Changes saved" : "Design saved") });
+    tell(form, wrong, t(before ? "Changes saved" : "Design saved"));
     if (!wrong) edit((current) => ({ ...current, saved: { id: design.id, name: wanted } }), "saved");
   };
   return (
@@ -125,7 +129,7 @@ function Contents({ close }: { close: () => void }) {
             {missing}
           </p>
         ) : null}
-        <Told news={news} />
+        <Told news={news} at={form} />
       </form>
       {shown.length ? (
         <ul className="saved-list">
@@ -142,8 +146,8 @@ function Contents({ close }: { close: () => void }) {
                   autoFocus
                   onClick={() => {
                     const wrong = attempt(() => keepDesign(entry));
-                    if (wrong) setNews({ good: false, text: wrong });
-                    else setReturned(entry.id);
+                    tell(form, wrong);
+                    if (!wrong) setReturned(entry.id);
                   }}
                 >
                   Undo
@@ -154,10 +158,12 @@ function Contents({ close }: { close: () => void }) {
                 key={entry.id}
                 entry={entry}
                 returned={returned === entry.id}
+                news={news}
+                tell={(wrong, text) => tell(entry.id, wrong, text)}
                 drop={() => {
                   const wrong = attempt(() => dropDesign(entry.id));
-                  if (wrong) setNews({ good: false, text: wrong });
-                  else setDropped([...dropped.filter(({ id }) => id !== entry.id), entry]);
+                  tell(form, wrong);
+                  if (!wrong) setDropped([...dropped.filter(({ id }) => id !== entry.id), entry]);
                 }}
               />
             ),
@@ -173,18 +179,30 @@ function Contents({ close }: { close: () => void }) {
   );
 }
 
-function Entry({ entry, returned, drop }: { entry: SavedDesign; /** Just back from being deleted, so the focus goes on from here. */ returned: boolean; drop: () => void }) {
+function Entry({
+  entry,
+  returned,
+  news,
+  tell,
+  drop,
+}: {
+  entry: SavedDesign;
+  /** Just back from being deleted, so the focus goes on from here. */
+  returned: boolean;
+  news: News | null;
+  /** Says what went wrong, or else what was done. */
+  tell: (wrong: string | null, text?: string) => void;
+  drop: () => void;
+}) {
   const { openSaved } = useDesk();
   const id = useId().replace(/[^\w-]/g, "");
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [news, setNews] = useState<News | null>(null);
   const name = nameOf(entry);
   const scene = useMemo(() => {
     const { payload } = encodeContent(entry.contentType, entry.content);
     const code = payload ? encode(payload, entry.design.errorCorrection) : null;
     return code && buildScene(code, entry.design);
   }, [entry]);
-  const tell = (wrong: string | null, text?: string) => setNews(wrong ? { good: false, text: wrong } : text ? { good: true, text } : null);
   const rename = () => {
     const wanted = fitDesignName((renaming ?? "").trim());
     if (wanted && wanted !== entry.name) tell(attempt(() => keepDesign(versionOf({ ...entry, name: wanted }, entry))));
@@ -272,7 +290,7 @@ function Entry({ entry, returned, drop }: { entry: SavedDesign; /** Just back fr
             Delete
           </button>
         </div>
-        <Told news={news} />
+        <Told news={news} at={entry.id} />
       </div>
     </li>
   );

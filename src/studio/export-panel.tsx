@@ -8,6 +8,7 @@ import { Choices, NumberField } from "@/parts/controls";
 import { MAX_SIZE, MIN_SIZE, SIZE_PRESETS } from "@/qr/design";
 import { useLocale } from "@/use-locale";
 import { formatNames, useDesk, type Format } from "./desk";
+import { useSavedDesigns } from "./saved";
 import { widths } from "./state";
 import { useUnits, width as printed } from "./units";
 
@@ -18,6 +19,7 @@ export function ExportPanel() {
   useLocale();
   const { doc, edit, restyle, format, setFormat, download, missing, making, makeFile, copyPicture, setDialog } = useDesk();
   const units = useUnits();
+  const kept = useSavedDesigns().some(({ id }) => id === doc.saved?.id);
   const size = useId();
   return (
     <div className="export">
@@ -69,7 +71,7 @@ export function ExportPanel() {
           Copy image
         </button>
         <button type="button" className="btn-text" onClick={() => setDialog("saved")}>
-          Save design
+          {kept ? "Save changes" : "Save design"}
         </button>
         <SendMenu className="btn-text" like={{ name: "qr-code.png", type: mimeOf.png }} make={async () => [await makeFile("png")]} disabled={!!missing} />
         <button type="button" className="btn-text" onClick={() => setDialog("full")}>
