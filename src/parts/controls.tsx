@@ -23,7 +23,7 @@ export function Choices<T extends string>({
   value: T | null;
   options: readonly Option<T>[];
   onChange: (value: T) => void;
-  look?: "cells" | "tiles" | "swatches" | "kinds";
+  look?: "cells" | "tiles" | "swatches" | "kinds" | "sheets";
   describedBy?: string;
 }) {
   const name = useId();

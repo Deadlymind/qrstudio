@@ -346,8 +346,7 @@
   align-content: start;
   gap: 20px;
 }
-.print .choices-tiles {
-  --most: 4;
+.print :is(.choices-tiles, .choices-sheets) {
   max-width: 476px;
 }
 .print .field {
@@ -424,6 +423,11 @@
 .many-table [aria-selected="true"]:hover {
   background: var(--fill);
   color: var(--on-fill);
+}
+/* On a line of its own, so that it stands in the middle of the row. */
+.many-table .verdict {
+  display: flex;
+  width: max-content;
 }
 .many-table td button {
   min-height: 38px;

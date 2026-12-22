@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SceneArt } from "@/draw/scene-art";
+import { Fitted } from "@/parts/fitted";
 import { encode } from "@/qr/encode";
 import { buildScene } from "@/qr/scene";
 import { holed } from "@/site/broken";
@@ -23,7 +24,9 @@ export default function NotFound() {
       <Header />
       <main id="main" className="lost">
         <div>
-          <h1>Page not found</h1>
+          <h1>
+            <Fitted words="Page not found">Page not found</Fitted>
+          </h1>
           <p>There is a hole here. The code has one too, and still works: scan it and it takes you to the start page.</p>
           <Link className="btn" href="/">
             Go to the start page

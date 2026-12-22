@@ -63,6 +63,19 @@ export function roomForLogo(code: Code, design: QRDesign): LogoRoom | null {
   }
 }
 
+/** A logo that takes more of the repair than this leaves too little for scratches and glare. */
+const fair = 0.6;
+export const leavesReserve = (code: Code, design: QRDesign): boolean => {
+  const room = roomForLogo(code, design);
+  return !room || room.worst <= room.repairs * fair;
+};
+/** The largest logo, up to the size it has, that leaves this reserve. */
+export function fairLogoSize(code: Code, design: QRDesign): number {
+  let { logoSize } = design;
+  while (logoSize > 0.1 && !leavesReserve(code, { ...design, logoSize })) logoSize = Math.max(0.1, Math.round(logoSize * 100 - 5) / 100);
+  return logoSize;
+}
+
 const ring = (x: number, y: number) => x >= 0 && y >= 0 && x < 7 && y < 7 && (x === 0 || y === 0 || x === 6 || y === 6);
 const middle = (x: number, y: number) => x >= 0 && y >= 0 && x < 3 && y < 3;
 const moduleShape: Record<Exclude<FrameShape, "square" | "dot">, ModuleShape> = { "extra-rounded": "extra-rounded", rounded: "rounded", classy: "classy", dots: "dots" };

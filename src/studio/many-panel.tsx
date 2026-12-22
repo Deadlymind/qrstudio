@@ -6,20 +6,20 @@ import { mostRows } from "@/many/rows";
 import { CONTENT_TYPE_MAP, CONTENT_TYPES, type ContentType } from "@/qr/content";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
-import { ManyExport, ManyPicture } from "./many-export";
+import { ManyExport, ManyPicture, manyState } from "./many-export";
 import type { Many } from "./use-many";
+import type { ManyFiles } from "./use-many-files";
 
 const shownRows = 150;
 const kinds = CONTENT_TYPES.map(({ id, label }) => ({ id, label }));
 
-export function ManyPanel({ many }: { many: Many }) {
+export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
   useLocale();
   const { pickTable } = useDesk();
   const id = useId();
-  const { type, head, mapping, rows, total, checked, ready, chosen } = many;
+  const { type, head, mapping, rows, total, ready, chosen } = many;
   const { fields } = CONTENT_TYPE_MAP[type];
-  const seen = checked ? Object.keys(checked.good).length : 0;
-  const bad = checked ? Object.values(checked.good).filter((good) => !good).length : 0;
+  const usable = new Set(ready);
   return (
     <section className="panel many" aria-labelledby="many-title">
       <div className="panel-head">
@@ -86,13 +86,7 @@ export function ManyPanel({ many }: { many: Many }) {
             <Column id={`${id}-names`} label="File names" head={head} value={many.names} none="Name them after the content" onChange={many.setNames} />
           </div>
           <p className="many-state" role="status" data-user-content="">
-            {!ready.length
-              ? t("No row can become a code yet.")
-              : !checked || seen < ready.length
-                ? t("Reading them back: {done} of {all}", { done: seen.toLocaleString(locale()), all: ready.length.toLocaleString(locale()) })
-                : bad
-                  ? plural(bad, "{count} code can't be read in this design.", "{count} codes can't be read in this design.")
-                  : plural(ready.length, "{count} code made and read back.", "{count} codes made and read back.")}
+            {manyState(many)}
             {rows.length > ready.length ? ` ${plural(rows.length - ready.length, "{count} row needs a look.", "{count} rows need a look.")}` : ""}
             {total > mostRows ? ` ${t("Only the first {most} rows are used.", { most: mostRows.toLocaleString(locale()) })}` : ""}
           </p>
@@ -108,7 +102,7 @@ export function ManyPanel({ many }: { many: Many }) {
               <tbody>
                 {rows.slice(0, shownRows).map((row, at) => {
                   const [problem] = Object.values(row.result.errors);
-                  const good = checked?.good[at];
+                  const good = many.reads(row);
                   return (
                     <tr key={at} aria-selected={at === chosen} onClick={() => many.choose(at)}>
                       <td>
@@ -124,7 +118,7 @@ export function ManyPanel({ many }: { many: Many }) {
                           <span className="error">{problem}</span>
                         ) : row.result.payload === null ? (
                           <span className="error">Nothing in it</span>
-                        ) : !ready.includes(at) ? (
+                        ) : !usable.has(at) ? (
                           <span className="error">Too much content for one QR code</span>
                         ) : good === undefined ? (
                           <span className="verdict verdict-wait">…</span>
@@ -153,7 +147,7 @@ export function ManyPanel({ many }: { many: Many }) {
       ) : null}
       <div className="page-here">
         <ManyPicture many={many} />
-        <ManyExport many={many} />
+        <ManyExport files={files} />
       </div>
     </section>
   );

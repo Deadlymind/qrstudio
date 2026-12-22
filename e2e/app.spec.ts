@@ -15,7 +15,7 @@ async function read(page: Page, bytes: Buffer, type = "image/png"): Promise<stri
       const image = new Image();
       image.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(source), (letter) => letter.charCodeAt(0))], { type }));
       await image.decode();
-      const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
+      const scale = Math.min(1, 1100 / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale) });
       const pen = canvas.getContext("2d") as CanvasRenderingContext2D;
       pen.fillStyle = "#ffffff";
@@ -137,6 +137,45 @@ test("a link becomes a code with every key, undo takes it back, a reload keeps i
   expect(problems).toEqual([]);
 });
 
+test("starting anew can be taken back, and what was wiped out stays away", async ({ page }) => {
+  await open(page);
+  await field(page).fill("example.com/soup");
+  await choose(page, "Dots");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(field(page)).toHaveValue("");
+  await expect(page.getByRole("button", { name: "New", exact: true })).toBeDisabled();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(field(page)).toHaveValue("example.com/soup");
+  await expect(page.getByRole("radio", { name: "Dots", exact: true })).toBeChecked();
+
+  // The offer in the message takes back what the message is about, also after something else has changed.
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await field(page).fill("example.com/bread");
+  await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+  await expect(field(page)).toHaveValue("example.com/soup");
+
+  await page.waitForTimeout(1200);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.waitForTimeout(400);
+  await page.reload();
+  await settle(page);
+  await page.waitForTimeout(400);
+  await expect(field(page)).toHaveValue("");
+  await expect(page.getByRole("radio", { name: "Dots", exact: true })).not.toBeChecked();
+});
+
+test("comes back to the open tab after a reload", async ({ page }) => {
+  await open(page, "desktop", "/#test");
+  await expect(tab(page, "Test")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "All 6 photographs read" })).toBeVisible({ timeout: 40_000 });
+  await tab(page, "Many").click();
+  await page.reload();
+  await settle(page);
+  await expect(tab(page, "Many")).toHaveAttribute("aria-selected", "true");
+  await tab(page, "Code").click();
+  expect(new URL(page.url()).hash).toBe("");
+});
+
 test("the first screen stands still while the page wakes up, and the way out is on it", async ({ page, browser, baseURL }) => {
   const asleep = await browser.newContext({ javaScriptEnabled: false, baseURL });
   const before = await asleep.newPage();
@@ -160,7 +199,7 @@ test("the first screen stands still while the page wakes up, and the way out is 
 test("measures in centimetres and metres or in inches and feet", async ({ page }) => {
   await open(page);
   const hero = page.locator(".hero");
-  await hero.getByRole("button", { name: "m: Use inches and feet" }).click();
+  await hero.getByRole("button", { name: "m: Use inches and feet", exact: true }).click();
   await expect(hero.getByRole("spinbutton", { name: "Printed width in inches" })).toHaveValue("4.7");
   const feet = Number(await hero.getByRole("spinbutton", { name: "Distance in feet" }).inputValue());
   expect(feet).toBeGreaterThan(9);
@@ -168,24 +207,27 @@ test("measures in centimetres and metres or in inches and feet", async ({ page }
   await page.reload();
   await settle(page);
   await expect(hero.getByRole("spinbutton", { name: "Distance in feet" })).toHaveValue(String(feet));
-  await hero.getByRole("button", { name: "in: Use centimetres and metres" }).click();
+  await hero.getByRole("button", { name: "in: Use centimetres and metres", exact: true }).click();
   await expect(hero.getByRole("spinbutton", { name: "Distance in metres" })).toHaveValue("3");
 });
 
 test("too much content and impossible numbers get an answer, not a broken code", async ({ page }) => {
   const problems = watch(page);
+  const text = "Leek soup again. ".repeat(110);
   await open(page);
-  await field(page).fill("Leek soup again. ".repeat(110));
+  await field(page).fill(text);
   await choose(page, "High");
   const out = stage(page);
   await expect(out.getByText("This is more than one QR code can hold. Shorten it, or lower the error correction.")).toBeVisible();
   await bring(page, page.locator("#studio"));
-  await expect(out.getByText("Too much content for one QR code")).toBeVisible();
+  await expect(out.locator(".export .note")).toHaveText("Too much content for one QR code");
   await out.getByRole("button", { name: "Download PNG" }).click();
   await expect(page.locator(".k-toasts").getByText("Too much content for one QR code")).toBeVisible();
   await shoot(page, "too-long.desktop");
   await choose(page, "Low");
-  expect(await readScreen(page)).toBe("Leek soup again. ".repeat(110));
+  await expect(out.locator(".export .note")).toHaveCount(0);
+  const file = await saved(page, () => out.getByRole("button", { name: "Download PNG" }).click());
+  expect(await read(page, file.bytes)).toBe(text);
 
   const size = out.getByRole("spinbutton", { name: "Size" });
   await size.fill("99999");
@@ -315,6 +357,11 @@ test("makes a code for every row of a table", async ({ page }) => {
   expect(file.name).toBe("qr-codes.zip");
   const files = unzip(file.bytes);
   expect(files.map(({ name }) => name)).toContain("Gerald's favourite.png");
+  // The verdicts stay while the size of the pictures changes, for no camera sees that.
+  await tab(page, "Code").click();
+  await out.getByRole("spinbutton", { name: "Size" }).fill("300");
+  await tab(page, "Many").click();
+  await expect(page.getByText("9 codes made and read back.")).toBeVisible({ timeout: 400 });
   expect(files).toHaveLength(9);
   expect(await read(page, files[7].bytes)).toBe("https://example.com/trees/goat");
   const sheet = await saved(page, () => out.getByRole("button", { name: "Download sticker sheet" }).click());
@@ -374,9 +421,15 @@ test("a logo never covers more than the code can repair", async ({ page }) => {
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Upload logo" }).click()]);
   await chooser.setFiles(samples.svg());
   await expect(page.getByText("Logo added", { exact: true })).toBeVisible();
-  await page.getByRole("slider", { name: "Logo size" }).press("End");
   await expect(page.getByText(/Hides \d+ of the \d+ bytes the code can repair\./)).toBeVisible();
+  // It comes in at a size that needs no warning. Made too large it gets one, with a way out that settles it.
+  const warning = page.getByRole("button", { name: "The logo uses up the reserve" });
+  await expect(warning).toHaveCount(0);
+  await page.getByRole("slider", { name: "Logo size" }).press("End");
+  await expect(warning.first()).toBeVisible();
   expect(await readScreen(page)).toBe("https://example.com/soup");
+  await page.getByRole("button", { name: "Make the logo smaller" }).last().click();
+  await expect(warning).toHaveCount(0);
   await page.getByRole("heading", { name: "Logo", exact: true }).scrollIntoViewIfNeeded();
   await settle(page);
   await shoot(page, "logo.desktop");
@@ -507,17 +560,23 @@ test("works on a phone from the first link to the file", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "All 6 photographs read" })).toBeVisible({ timeout: 40_000 });
   await still(page);
   await shoot(page, "test.phone");
+  // The button in the bar always makes what the open tab is about.
   await tab(page, "Print").click();
   await page.getByRole("textbox", { name: "Headline" }).fill("Soup of the day");
+  await expect(bar.getByRole("img", { name: /^The sheet: Soup of the day/ })).toBeVisible();
+  expect((await saved(page, () => bar.getByRole("button", { name: "Download PDF" }).click())).name).toBe("poster.pdf");
   const sheet = page.locator(".page-here");
   await sheet.getByRole("button", { name: "Download PDF" }).scrollIntoViewIfNeeded();
   await still(page);
   await shoot(page, "print.phone");
   expect((await saved(page, () => sheet.getByRole("button", { name: "Download PDF" }).click())).name).toBe("poster.pdf");
   await tab(page, "Many").click();
-  await expect(page.getByText("9 codes made and read back.")).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator(".many-state")).toHaveText("9 codes made and read back.", { timeout: 40_000 });
   await still(page);
   await shoot(page, "many.phone");
+  await choose(page.locator(".page-here"), "SVG");
+  const all = await saved(page, () => bar.getByRole("button", { name: "Download ZIP" }).click());
+  expect(unzip(all.bytes).map(({ name }) => name)).toContain("Old oak.svg");
   expect(await overflow(page)).toEqual([]);
 
   await page.waitForTimeout(1200);
@@ -526,6 +585,16 @@ test("works on a phone from the first link to the file", async ({ page }) => {
   await expect(field(page)).toHaveValue("example.com/soup");
   expect(problems).toEqual([]);
 });
+
+/** Rows of choices whose last line is not full, by their legend. */
+const ragged = (page: Page) =>
+  page.locator(".choices-tiles").evaluateAll((sets) =>
+    sets.flatMap((set) => {
+      const lines = [...set.querySelectorAll<HTMLElement>(".choice")].reduce((all, { offsetTop }) => all.set(offsetTop, (all.get(offsetTop) ?? 0) + 1), new Map<number, number>());
+      const counts = [...lines.values()];
+      return new Set(counts).size > 1 ? [`${set.querySelector("legend")?.textContent}: ${counts.join(" + ")}`] : [];
+    }),
+  );
 
 for (const [width, height] of [[1920, 1080], [1024, 768], [768, 1024], [360, 740]] as const) {
   test(`looks right at ${width} by ${height}`, async ({ page }) => {
@@ -536,6 +605,7 @@ for (const [width, height] of [[1920, 1080], [1024, 768], [768, 1024], [360, 740
     await bring(page, page.locator("#studio"));
     await shoot(page, `studio.${width}`);
     expect(await overflow(page)).toEqual([]);
+    expect(await ragged(page)).toEqual([]);
   });
 }
 
@@ -549,10 +619,12 @@ for (const lang of ["de", "ar", "ja"]) {
       expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
       await bring(page, page.locator("#studio"));
       await shoot(page, `studio-${lang}.${size}`);
+      expect(await ragged(page), size).toEqual([]);
       await page.keyboard.press("Alt+3");
       await expect(page.locator(".page:visible").first()).toBeVisible();
       await still(page);
       await shoot(page, `print-${lang}.${size}`);
+      expect(await ragged(page), size).toEqual([]);
     }
   });
 }

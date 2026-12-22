@@ -1,7 +1,7 @@
-import type { Code } from "./encode";
+import { encode, type Code } from "./encode";
 import { groundColours, patternColours, shade, worstContrast } from "./colour";
 import type { QRDesign } from "./design";
-import { roomForLogo } from "./scene";
+import { fairLogoSize, leavesReserve, roomForLogo } from "./scene";
 
 /** What experience says about a design before any camera looks at it. */
 export type Advice = {
@@ -15,7 +15,8 @@ export type Advice = {
   fix?: { label: string; patch: Partial<QRDesign> };
 };
 
-export function adviseOn(design: QRDesign, code: Code | null, width: number): Advice[] {
+/** `code` holds `content`, and is printed `width` centimetres wide. */
+export function adviseOn(design: QRDesign, content: string, code: Code | null, width: number): Advice[] {
   const list: Advice[] = [];
   const contrast = worstContrast(design);
   if (contrast < 2.5) {
@@ -62,20 +63,24 @@ export function adviseOn(design: QRDesign, code: Code | null, width: number): Ad
     });
   }
 
-  if (design.logo && code) {
+  if (code && !leavesReserve(code, design)) {
     const room = roomForLogo(code, design);
-    const used = room ? room.worst / Math.max(1, room.repairs) : 0;
-    if (used > 0.6) {
-      const stronger = design.errorCorrection !== "H";
-      list.push({
-        id: "logo-reserve",
-        weight: "care",
-        title: "The logo uses up the reserve",
-        detail: "It hides {hidden} of the {spare} bytes that the code can repair, so little is left for scratches and glare.",
-        values: { hidden: room?.worst ?? 0, spare: room?.repairs ?? 0 },
-        fix: stronger ? { label: "Use level H", patch: { errorCorrection: "H" } } : { label: "Make the logo smaller", patch: { logoSize: Math.max(0.1, Math.round((design.logoSize - 0.1) * 100) / 100) } },
-      });
-    }
+    // More repair is the smaller change, where it is enough.
+    const strongest = design.errorCorrection === "H" ? null : encode(content, "H");
+    const logoSize = fairLogoSize(code, design);
+    list.push({
+      id: "logo-reserve",
+      weight: "care",
+      title: "The logo uses up the reserve",
+      detail: "It hides {hidden} of the {spare} bytes that the code can repair, so little is left for scratches and glare.",
+      values: { hidden: room?.worst ?? 0, spare: room?.repairs ?? 0 },
+      fix:
+        strongest && leavesReserve(strongest, { ...design, errorCorrection: "H" })
+          ? { label: "Use level H", patch: { errorCorrection: "H" } }
+          : logoSize < design.logoSize
+            ? { label: "Make the logo smaller", patch: { logoSize } }
+            : undefined,
+    });
   }
 
   if (design.quietZone < 2) {

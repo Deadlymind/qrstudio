@@ -1,8 +1,8 @@
 import { CONTENT_TYPES, defaultContents, encodeContent, isContentType, normalizeUrl, readContent, type ContentType, type ContentValues, type EncodeResult } from "@/qr/content";
 import { DEFAULT_DESIGN, readDesign, type QRDesign } from "@/qr/design";
-import { encode, type Code } from "@/qr/encode";
+import { encode, levels, versionFor, type Code } from "@/qr/encode";
 import { sampleOf } from "@/qr/samples";
-import { buildScene, type Scene } from "@/qr/scene";
+import { buildScene, fairLogoSize, type Scene } from "@/qr/scene";
 import { defaultPiece, papers, type Look, type Paper, type Piece, type PieceKind } from "@/print/pieces";
 
 /** Everything a visitor makes. Undo, the draft and saved designs all work on this one value. */
@@ -21,6 +21,17 @@ export const widths = { min: 10, max: 2000, usual: 120 } as const;
 
 export const newDoc = (): Doc => ({ type: "url", contents: defaultContents(), design: DEFAULT_DESIGN, width: widths.usual, piece: defaultPiece, saved: null });
 
+const alike = (a: unknown, b: unknown) => a === b || (!!a && !!b && typeof a === "object" && JSON.stringify(a) === JSON.stringify(b));
+/** Whether there is nothing in it yet that anybody would miss. */
+export function isUntouched(doc: Doc): boolean {
+  if (doc.type !== "url" || doc.width !== widths.usual || !alike(doc.piece, defaultPiece)) return false;
+  const start = defaultContents();
+  return (
+    (Object.keys(DEFAULT_DESIGN) as (keyof QRDesign)[]).every((key) => alike(doc.design[key], DEFAULT_DESIGN[key])) &&
+    CONTENT_TYPES.every(({ id }) => Object.entries(start[id]).every(([key, value]) => doc.contents[id][key] === value))
+  );
+}
+
 /* ------------------------------ what is shown ----------------------------- */
 
 export type Shown = {
@@ -33,14 +44,32 @@ export type Shown = {
   scene: Scene | null;
 };
 
-/** `address` is where this app lives; its code is the first one a visitor sees. */
-export function show(doc: Pick<Doc, "type" | "contents" | "design">, address: string): Shown {
+const holds = (doc: Pick<Doc, "type" | "contents">, address: string) => {
   const result = encodeContent(doc.type, doc.contents[doc.type]);
   const own = result.empty && doc.type === "url";
-  const content = result.payload ?? (own ? address : result.empty ? (encodeContent(doc.type, sampleOf(doc.type).values).payload ?? address) : "");
+  return { result, own, content: result.payload ?? (own ? address : result.empty ? (encodeContent(doc.type, sampleOf(doc.type).values).payload ?? address) : "") };
+};
+
+/** `address` is where this app lives; its code is the first one a visitor sees. */
+export function show(doc: Pick<Doc, "type" | "contents" | "design">, address: string): Shown {
+  const { result, own, content } = holds(doc, address);
   const code = content ? encode(content, doc.design.errorCorrection) : null;
   const state = !content ? "invalid" : !code ? "too-long" : own ? "own" : result.empty ? "example" : "ready";
   return { result, content, state, code, scene: code ? buildScene(code, doc.design) : null };
+}
+
+/**
+ * What a design becomes with a logo on it. A logo hides squares, so the code gets as
+ * much repair as its content has room for, and the logo no more of it than is wise.
+ */
+export function withLogo(doc: Doc, logo: string, logoShape: number, address: string): Pick<QRDesign, "logo" | "logoShape" | "logoSize" | "errorCorrection"> {
+  const { design } = doc;
+  const { content } = holds(doc, address);
+  const stronger = [...levels].reverse().slice(0, levels.length - 1 - levels.indexOf(design.errorCorrection));
+  const errorCorrection = (content ? stronger.find((level) => level !== "M" && versionFor(content, level) !== null) : stronger[0]) ?? design.errorCorrection;
+  const next = { ...design, logo, logoShape, errorCorrection, logoSize: design.logo ? design.logoSize : DEFAULT_DESIGN.logoSize };
+  const code = content ? encode(content, errorCorrection) : null;
+  return { logo, logoShape, errorCorrection, logoSize: code ? fairLogoSize(code, next) : next.logoSize };
 }
 
 /** The big field takes anything: what is a web address becomes a link, everything else a text. */

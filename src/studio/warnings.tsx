@@ -12,16 +12,16 @@ const sheet = "advice";
 export function useAdvice(): Advice[] {
   const { doc, shown, reach, busy } = useDesk();
   const { design, width } = doc;
-  const { code } = shown;
+  const { code, content } = shown;
   const unreadable = reach.pixels === null && !busy;
   return useMemo(() => {
     const order = { stop: 0, care: 1, note: 2 };
-    const list = adviseOn(design, code, width / 10).sort((a, b) => order[a.weight] - order[b.weight]);
+    const list = adviseOn(design, content, code, width / 10).sort((a, b) => order[a.weight] - order[b.weight]);
     if (unreadable && code && !list.some(({ weight }) => weight === "stop")) {
       list.unshift({ id: "unreadable", weight: "stop", title: "The decoder can't read this design", detail: "Open the Test tab: it tries out what helps and shows it to you." });
     }
     return list;
-  }, [design, width, code, unreadable]);
+  }, [design, width, content, code, unreadable]);
 }
 
 const words = (text: string, values?: Advice["values"]) =>

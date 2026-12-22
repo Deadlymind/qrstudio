@@ -1,21 +1,19 @@
 "use client";
-import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FormatError, imageOf, logoPicture, makeLogo, mimeOf, scenePicture, sceneSvgFile, sizesOf } from "@/draw/canvas";
 import { textOf } from "@/files/csv";
 import { namer } from "@/files/zip";
 import { t } from "@/i18n";
 import { copy, save, toast, useDraft, useHistory, useIntake } from "@/kit";
-import { defaultPiece } from "@/print/pieces";
 import { CONTENT_TYPE_MAP, summarizeContent, type ContentType, type ContentValues } from "@/qr/content";
 import { DEFAULT_DESIGN, type QRDesign } from "@/qr/design";
-import { encode, type Level } from "@/qr/encode";
 import { readPayload } from "@/qr/payload";
 import type { Picture } from "@/qr/raster";
 import { useLocale } from "@/use-locale";
 import { ask } from "@/work/decoder";
 import { keyOf, useReach, type Reach } from "./decoder";
 import type { SavedDesign } from "./saved";
-import { newDoc, readDoc, show, widths, type Doc, type Shown } from "./state";
+import { isUntouched, newDoc, readDoc, show, withLogo, type Doc, type Shown } from "./state";
 
 export type Mode = "code" | "test" | "print" | "many";
 export type Format = "png" | "svg" | "pdf" | "jpeg" | "webp";
@@ -68,13 +66,6 @@ export function useDesk(): DeskValue {
   return desk;
 }
 
-const isUntouched = (doc: Doc) =>
-  doc.type === "url" &&
-  doc.design === DEFAULT_DESIGN &&
-  doc.width === widths.usual &&
-  doc.piece === defaultPiece &&
-  Object.entries(doc.contents).every(([type, values]) => Object.entries(CONTENT_TYPE_MAP[type as ContentType].defaults).every(([key, value]) => values[key] === value));
-
 const most = 20; // megabytes
 const pictureTypes = ".png,.jpg,.jpeg,.webp,.gif,.svg,.avif,.bmp";
 const tableTypes = ".csv,.tsv,.txt";
@@ -100,12 +91,18 @@ export function Desk({ address, first, children }: { address: string; first: Rea
   const shown = useMemo(() => show({ type, contents, design }, own), [type, contents, design, own]);
   const [start] = useState(() => ({ key: keyOf(own, DEFAULT_DESIGN), reach: first }));
   const { reach, busy } = useReach(shown.content, design, start);
-  const [mode, setMode] = useState<Mode>("code");
+  const [mode, setTab] = useState<Mode>("code");
+  const setMode = useCallback((next: Mode) => {
+    setTab(next);
+    // The address says which tab is open, so that a reload in the middle of the work comes back to it.
+    const wanted = next === "code" ? "" : `#${next}`;
+    if (location.hash !== wanted) window.history.replaceState(null, "", location.pathname + location.search + wanted);
+  }, []);
   const [format, setFormat] = useState<Format>("png");
   const [making, setMaking] = useState(false);
   const [dialog, setDialog] = useState<DeskValue["dialog"]>(null);
   const [table, setTable] = useState<DeskValue["table"]>(null);
-  const untouched = isUntouched(doc);
+  const untouched = useMemo(() => isUntouched(doc), [doc]);
 
   const draft = useDraft<Doc>(
     "studio",
@@ -116,6 +113,16 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     },
     2,
   );
+  const { ready, savedAt, forget } = draft;
+  useEffect(() => {
+    // What has been wiped out or taken back must not return with the next visit.
+    if (ready && untouched && savedAt !== null) void forget();
+  }, [ready, untouched, savedAt, forget]);
+  // For what takes a while, like reading a picture: the document as it is by then.
+  const latest = useRef(doc);
+  useEffect(() => {
+    latest.current = doc;
+  }, [doc]);
 
   const edit: Edit = set;
   const restyle = useCallback<DeskValue["restyle"]>((patch, label) => set((now) => ({ ...now, design: { ...now.design, ...patch } }), label), [set]);
@@ -130,14 +137,13 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     if (file.size > most * 1e6) return void toast.error(t("That picture is larger than {size} MB.", { size: most }));
     try {
       const { logo, shape } = await makeLogo(file);
-      // A logo hides squares, so the code gets as much repair as its content has room for.
-      const level = (["H", "Q"] as Level[]).find((each) => !shown.content || encode(shown.content, each)) ?? design.errorCorrection;
-      const raised = level !== design.errorCorrection && design.errorCorrection !== "H";
-      restyle({ logo, logoShape: shape, ...(raised ? { errorCorrection: level } : {}) });
+      const { logo: old, logoShape, logoSize, errorCorrection } = latest.current.design;
+      const patch = withLogo(latest.current, logo, shape, own);
+      restyle(patch);
       toast.success(t("Logo added"), {
         id: "logo",
-        description: raised ? t(level === "H" ? "Error correction was raised to H to keep the code readable." : "Error correction was raised to Q to keep the code readable.") : undefined,
-        action: { label: t("Undo"), onClick: history.undo },
+        description: patch.errorCorrection === errorCorrection ? undefined : t(patch.errorCorrection === "H" ? "Error correction was raised to H to keep the code readable." : "Error correction was raised to Q to keep the code readable."),
+        action: { label: t("Undo"), onClick: () => restyle({ logo: old, logoShape, logoSize, errorCorrection }) },
       });
     } catch {
       toast.error(t("Couldn't read that image."), { description: t("Use a PNG, JPG, WebP, GIF or SVG image.") });
@@ -146,12 +152,13 @@ export function Desk({ address, first, children }: { address: string; first: Rea
 
   const takeText = (text: string) => {
     const found = readPayload(text);
+    const before = latest.current;
     fill(found.type, found.values);
     setMode("code");
     toast.success(t("Read the code"), {
       id: "read",
       description: found.exact ? t("Its content is in the fields. Give it a new look, the content stays the same.") : t("Its content is in the fields. The new code says the same in slightly different characters."),
-      action: { label: t("Undo"), onClick: history.undo },
+      action: { label: t("Undo"), onClick: () => set(before) },
     });
   };
 
@@ -239,11 +246,9 @@ export function Desk({ address, first, children }: { address: string; first: Rea
   };
 
   const startNew = () => {
-    const old = doc;
-    reset(newDoc());
+    set(newDoc());
     setMode("code");
-    void draft.forget();
-    toast.info(t("Started a new code"), { id: "new", action: { label: t("Undo"), onClick: () => reset(old) } });
+    toast.info(t("Started a new code"), { id: "new", action: { label: t("Undo"), onClick: () => set(doc) } });
   };
 
   const openSaved = (saved: SavedDesign) => {

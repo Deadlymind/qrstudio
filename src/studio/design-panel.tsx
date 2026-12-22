@@ -16,6 +16,7 @@ import {
   type FillMode,
 } from "@/qr/design";
 import type { Code } from "@/qr/encode";
+import { showpiece } from "@/qr/showpiece";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
 import { CentreTile, FrameTile, LookTile, PatternTile } from "./tiles";
@@ -84,7 +85,10 @@ function Looks({ code }: { code: Code }) {
 function Shapes({ code }: { code: Code }) {
   const { doc, restyle } = useDesk();
   const { design } = doc;
-  const patterns = useMemo(() => DOT_TYPES.map(({ value, label }) => ({ value, label, art: <PatternTile code={code} shape={value} /> })), [code]);
+  const patterns = useMemo(() => {
+    const from = showpiece(code);
+    return DOT_TYPES.map(({ value, label }) => ({ value, label, art: <PatternTile code={code} from={from} shape={value} /> }));
+  }, [code]);
   return (
     <div className="group">
       <h3>Shapes</h3>

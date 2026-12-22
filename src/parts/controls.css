@@ -77,15 +77,47 @@
   flex: none;
 }
 
-/* As many as fit without breaking a word (--tile), but never more than --most in a row. */
+/*
+  Rows without gaps: twelve tiles stand in rows of six, four, three or two, eight in
+  fours or twos, six in one row, threes or twos. The first of these that leaves room for
+  the longest word (--tile) is taken. Each line below is the width of a tile in such a
+  row, and next to nothing as long as a longer row still fits.
+*/
 .choices-tiles {
   --tile: 62px;
-  --most: 6;
+  --gap: 4px;
 }
 .choices-tiles .choices-row {
+  --a: 6;
+  --b: 4;
+  --c: 3;
+  --d: 2;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(var(--tile), (100% - (var(--most) - 1) * 4px) / var(--most) - 0.1px), 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      calc(
+        max(
+            (100% + var(--gap)) / var(--a),
+            min((100% + var(--gap)) / var(--b), (var(--a) * (var(--tile) + var(--gap)) - var(--gap) - 100%) * 999),
+            min((100% + var(--gap)) / var(--c), (var(--b) * (var(--tile) + var(--gap)) - var(--gap) - 100%) * 999),
+            min((100% + var(--gap)) / var(--d), (var(--c) * (var(--tile) + var(--gap)) - var(--gap) - 100%) * 999)
+          ) -
+          var(--gap) - 0.1px
+      ),
+      1fr
+    )
+  );
+  gap: var(--gap);
+}
+.choices-tiles .choices-row:has(> :nth-child(6):last-child) {
+  --b: 3;
+  --c: 2;
+}
+.choices-tiles .choices-row:is(:has(> :nth-child(8):last-child), :has(> :nth-child(4):last-child)) {
+  --a: 4;
+  --b: 2;
+  --c: 2;
 }
 .choices-tiles .choice {
   display: flex;
@@ -101,13 +133,12 @@
   background: var(--wash);
 }
 .choices-tiles .choice svg {
-  width: 50px;
+  width: auto;
   height: 50px;
 }
-/* Languages with long words get fewer and wider tiles, and so do phones. */
+/* Languages with long words get fewer and wider tiles. */
 html:not(:is([lang="en"], [lang="ja"], [lang="ko"], [lang="zh"], [lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="vi"])) .choices-tiles {
   --tile: 100px;
-  --most: 4;
 }
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .choices-tiles {
   --tile: 80px;
@@ -115,10 +146,28 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .choices-tiles {
 html:is([lang="de"], [lang="ru"], [lang="uk"]) .choices-tiles {
   --tile: 116px;
 }
-@media (max-width: 480px) {
-  .choices-tiles {
-    --most: 4;
-  }
+
+/* What will come out of the printer, small, on the wall it may hang on. */
+.choices-sheets .choices-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.choices-sheets .choice {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  padding: 6px 6px 10px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+.choices-sheets .choice:hover:not(:has(:checked)) {
+  background: var(--wash);
+}
+.choices-sheets .choice svg {
+  width: 100%;
+  background: var(--wall);
 }
 
 .choices-swatches .choices-row {

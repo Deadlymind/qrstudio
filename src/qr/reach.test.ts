@@ -70,6 +70,8 @@ describe("test photographs", () => {
     const remedies = finish(remediesFor(link, pale, null, "dark", 0.12, 1));
     expect(remedies.map(({ id }) => id)).toContain("contrast");
     for (const { patch } of remedies) expect(verdictAt(subject({ ...pale, ...patch }), "dark", 1, 0.12).passed).toBe(true);
+    // Fewer lux are harder, and what holds the hardest stands first.
+    expect(remedies.map(({ limit }) => limit)).toEqual(remedies.map(({ limit }) => limit).sort((a, b) => a - b));
   });
 });
 
@@ -85,7 +87,7 @@ describe("templates", () => {
 describe("advice", () => {
   const advice = (design: Partial<QRDesign>, width = 12) => {
     const full = { ...DEFAULT_DESIGN, ...design };
-    return adviseOn(full, subject(full).code, width).map(({ id }) => id);
+    return adviseOn(full, link, subject(full).code, width).map(({ id }) => id);
   };
   it("stays silent about a good code", () => {
     expect(advice({})).toEqual([]);
@@ -99,8 +101,28 @@ describe("advice", () => {
   });
   it("offers a way out that removes the trouble", () => {
     const design = { ...DEFAULT_DESIGN, dotsFill: solid("#dddddd"), quietZone: 1 };
-    for (const { id, fix } of adviseOn(design, null, 12)) {
-      if (fix) expect(adviseOn({ ...design, ...fix.patch }, null, 12).map((each) => each.id)).not.toContain(id);
+    for (const { id, fix } of adviseOn(design, link, null, 12)) {
+      if (fix) expect(adviseOn({ ...design, ...fix.patch }, link, null, 12).map((each) => each.id)).not.toContain(id);
     }
+  });
+  it("gets a logo that is too large back into its place with one press", () => {
+    for (const content of [link, "https://example.com/soup", "x".repeat(300)]) {
+      for (const errorCorrection of ["M", "Q", "H"] as const) {
+        const design: QRDesign = { ...DEFAULT_DESIGN, errorCorrection, logo: "x", logoSize: 0.5 };
+        const find = (patch: Partial<QRDesign> = {}) => {
+          const next = { ...design, ...patch };
+          return adviseOn(next, content, subject(next, content).code, 30).find(({ id }) => id === "logo-reserve");
+        };
+        const fix = find()?.fix;
+        if (find()) expect(fix, `${content.slice(0, 30)} at ${errorCorrection}`).toBeTruthy();
+        if (fix) expect(find(fix.patch), `${fix.label} at ${errorCorrection}`).toBeUndefined();
+      }
+    }
+  });
+  it("never offers more repair to a content that has no room for it", () => {
+    const design: QRDesign = { ...DEFAULT_DESIGN, errorCorrection: "L", logo: "x", logoSize: 0.5 };
+    const content = "x".repeat(2000);
+    const found = adviseOn(design, content, subject(design, content).code, 60).find(({ id }) => id === "logo-reserve");
+    expect(found?.fix?.patch).not.toHaveProperty("errorCorrection");
   });
 });

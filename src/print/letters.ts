@@ -4,15 +4,6 @@ import { place, type Outline } from "@/qr/outline";
 import { contours } from "./contours";
 import type { Letters, Setter } from "./pieces";
 
-let family = "";
-const familyName = () => (family ||= getComputedStyle(document.documentElement).getPropertyValue("--font-rubik").trim() || "sans-serif");
-
-/** Waits until the letters of these words can be drawn in the right typeface. */
-export async function prepareLetters(words: readonly string[]): Promise<void> {
-  const text = words.join(" ") || "a";
-  await Promise.all([500, 900].map((weight) => document.fonts.load(`${weight} 100px ${familyName()}`, text))).catch(() => undefined);
-}
-
 /** Draws a line of text large and follows the edges of what is there. */
 function trace(text: string, em: number, style: string, tight: string, size: TextMetrics): Outline {
   const left = Math.ceil(Math.max(0, size.actualBoundingBoxLeft)) + 4;
@@ -29,19 +20,20 @@ function trace(text: string, em: number, style: string, tight: string, size: Tex
 }
 
 let probe: CanvasRenderingContext2D | undefined;
+const known = new Map<string, Letters>();
 
 /**
  * Sets lines of text. The browser shapes them, so joined and stacked scripts come out
  * right. Line breaks are tried out with the widths alone; only the lines that stay are
  * traced. `em` is how many pixels the font size has while that happens.
  */
-const setterAt = (em: number): Setter => {
-  const known = new Map<string, Letters>();
-  return (text, weight) => {
-    const key = `${weight}:${text}`;
+const setterAt =
+  (face: string, em: number): Setter =>
+  (text, weight) => {
+    const style = `${weight} ${em}px ${face}`;
+    const key = `${style}:${text}`;
     const hit = known.get(key);
     if (hit) return hit;
-    const style = `${weight} ${em}px ${familyName()}`;
     const tight = weight === 900 ? `${-0.025 * em}px` : "0px";
     probe ??= newCanvas(1, 1).pen;
     probe.font = style;
@@ -56,12 +48,24 @@ const setterAt = (em: number): Setter => {
       },
     };
     known.set(key, made);
-    if (known.size > 400) known.delete(known.keys().next().value as string);
+    if (known.size > 600) known.delete(known.keys().next().value as string);
     return made;
   };
-};
 
-/** Fine enough for a word as wide as an A3 sheet. */
-export const setLetters = setterAt(180);
-/** For the names of a few thousand stickers, which are a few millimetres high. */
-export const setSmallLetters = setterAt(80);
+/**
+ * The typeface of the page. It lacks the double accents of Vietnamese, and one face that
+ * has them all looks better than two within a word.
+ */
+const faceFor = (text: string): string =>
+  /[\u1ea0-\u1ef9]/.test(text) ? 'system-ui, "Segoe UI", Roboto, sans-serif' : getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif";
+
+/** "large" is fine enough for a word as wide as an A3 sheet, "small" for names of a few millimetres and for previews. */
+const sizes = { large: 180, small: 80 } as const;
+
+/** Gives a setter for these words as soon as their typeface has been loaded. */
+export async function lettersFor(words: readonly string[], size: keyof typeof sizes): Promise<Setter> {
+  const text = words.join(" ") || "a";
+  const face = faceFor(text);
+  await Promise.all([500, 900].map((weight) => document.fonts.load(`${weight} 100px ${face}`, text))).catch(() => undefined);
+  return setterAt(face, sizes[size]);
+}

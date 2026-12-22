@@ -65,7 +65,7 @@ export function namer(): (wanted: string, ending: string, fallback: string) => s
   const used = new Set<string>();
   return (wanted, ending, fallback) => {
     const clean =
-      Array.from(wanted.normalize("NFC").replace(/^[a-z]+:\/\/(?:www\.)?/i, ""), (letter) => (letter < " " || '<>:"/\\|?*'.includes(letter) ? "-" : letter))
+      Array.from(wanted.normalize("NFC").replace(/^[a-z]+:\/\/(?:www\.)?/i, "").replace(/:(?=\s)/g, ""), (letter) => (letter < " " || '<>:"/\\|?*'.includes(letter) ? "-" : letter))
         .join("")
         .replace(/-{2,}/g, "-")
         .replace(/^[\s.-]+|[\s.-]+$/g, "")

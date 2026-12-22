@@ -138,10 +138,15 @@ html[dir="rtl"] .answer li {
   justify-items: start;
   gap: 24px;
 }
+/* As with the headline of the first page, these are the sizes that parts/fitted.tsx works out. */
 .lost h1 {
-  font-size: clamp(56px, 10vw, 168px);
-  line-height: 0.92;
-  letter-spacing: -0.03em;
+  width: 100%;
+  font-size: calc((100vw - 2 * var(--edge)) * 0.2174);
+  line-height: 0.96;
+}
+.lost .fitted {
+  --lines: 2;
+  max-height: 42svh;
 }
 .lost p {
   max-width: 26em;
@@ -157,5 +162,8 @@ html[dir="rtl"] .answer li {
   }
   .lost svg {
     width: min(44vw, 78svh);
+  }
+  .lost h1 {
+    font-size: min(calc((100vw - 2 * var(--edge) - min(44vw, 78svh) - clamp(32px, 6vw, 96px)) * 0.2174), 21.5svh);
   }
 }

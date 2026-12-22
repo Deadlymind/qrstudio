@@ -68,12 +68,13 @@ describe("zip files", () => {
   });
   it("never hold the same name twice", () => {
     const name = namer();
-    expect([name("https://www.example.com/a/", "png", "x"), name("example.com/A", "png", "x"), name("example.com/a", "png", "x"), name(' .."<>', "png", "code"), name("", "png", "code"), name("a".repeat(200), "svg", "x")]).toEqual([
+    expect([name("https://www.example.com/a/", "png", "x"), name("example.com/A", "png", "x"), name("example.com/a", "png", "x"), name(' .."<>', "png", "code"), name("", "png", "code"), name("Wi-Fi: Slow but kind", "png", "x"), name("a".repeat(200), "svg", "x")]).toEqual([
       "example.com-a.png",
       "example.com-A-2.png",
       "example.com-a-3.png",
       "code.png",
       "code-2.png",
+      "Wi-Fi Slow but kind.png",
       `${"a".repeat(60)}.svg`,
     ]);
   });

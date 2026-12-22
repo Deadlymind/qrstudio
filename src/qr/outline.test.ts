@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DOT_TYPES } from "./design";
 import { encode, type Code } from "./encode";
 import { box, circle, follow, place, trace, type Outline } from "./outline";
+import { high, showpiece, wide } from "./showpiece";
 
 /** The area inside an outline; holes count against it. Curves are taken in small steps. */
 function area(outline: Outline): number {
@@ -33,6 +34,22 @@ function area(outline: Outline): number {
 const { size, dark } = encode("https://example.com/soup", "M") as Code;
 const grid = { size, dark: (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && dark[y * size + x] === 1 };
 const count = dark.reduce((sum, each) => sum + each, 0);
+
+describe("the part of a code that shows what a shape does", () => {
+  it("has squares that touch and some that stand alone, whatever the content", () => {
+    for (const content of ["hi", "https://example.com/soup", "WIFI:T:WPA;S:Slow but kind;P:please-be-patient;;", "x".repeat(400)]) {
+      const code = encode(content, "M") as Code;
+      const { left, top } = showpiece(code);
+      const at = (x: number, y: number) => x >= 0 && y >= 0 && x < wide && y < high && code.dark[(top + y) * code.size + left + x] === 1;
+      const cells = Array.from({ length: wide * high }, (_, index) => [index % wide, Math.floor(index / wide)] as const).filter(([x, y]) => at(x, y));
+      const friends = ([x, y]: readonly [number, number]) => [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].filter(Boolean).length;
+      expect(left + wide).toBeLessThanOrEqual(code.size);
+      expect(top + high).toBeLessThanOrEqual(code.size);
+      expect(cells.filter((cell) => friends(cell) > 1).length, content).toBeGreaterThan(5);
+      expect(cells.filter((cell) => !friends(cell)).length, content).toBeGreaterThan(0);
+    }
+  });
+});
 
 describe("outlines", () => {
   it("cover exactly the dark squares", () => {

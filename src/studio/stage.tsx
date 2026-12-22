@@ -58,15 +58,27 @@ function Artefact() {
   );
 }
 
-/** On phones the code shrinks into a bar; this is what stands beside it there. */
-function BarNote() {
+/** On phones the picture shrinks into a bar. This stands beside it there: one fact, and the way out of this tab. */
+export function Bar({ children, label, off, run }: { children: ReactNode; label: string; off: boolean; run: () => void }) {
+  return (
+    <div className="bar-note">
+      {children}
+      <button type="button" className="btn" onClick={run} aria-disabled={off} data-user-content="">
+        <Download size={20} strokeWidth={2.5} aria-hidden />
+        {label}
+      </button>
+    </div>
+  );
+}
+
+function CodeBar() {
   useLocale();
   const { doc, reach, download, format, making, missing } = useDesk();
   const units = useUnits();
   const [worst] = useAdvice();
   const metres = reach.pixels === null ? null : honest(distanceFor(doc.width / 1000, reach.modules, reach.pixels));
   return (
-    <div className="bar-note">
+    <Bar label={making ? t("Making the file…") : t("Download {format}", { format: formatNames[format] })} off={!!missing} run={download}>
       {missing ? (
         <p data-user-content="">{missing}</p>
       ) : worst && worst.weight !== "note" ? (
@@ -79,20 +91,16 @@ function BarNote() {
       ) : (
         <p data-user-content="">{t("Reads from about {distance}", { distance: measure(honest(distance.out(metres, units)), distance.unit(units)) })}</p>
       )}
-      <button type="button" className="btn" onClick={download} aria-disabled={!!missing} data-user-content="">
-        <Download size={20} strokeWidth={2.5} aria-hidden />
-        {making ? t("Making the file…") : t("Download {format}", { format: formatNames[format] })}
-      </button>
-    </div>
+    </Bar>
   );
 }
 
-export function Stage({ children, low }: { /** What stands here instead of the code: a sheet to print. */ children?: ReactNode; low?: ReactNode }) {
+export function Stage({ children, low, bar }: { /** What stands here instead of the code: a sheet to print. */ children?: ReactNode; low?: ReactNode; bar?: ReactNode }) {
   useLocale();
   const { doc } = useDesk();
   return (
     <aside className="stage" aria-label="Your code">
-      <BarNote />
+      {bar ?? <CodeBar />}
       <div className="sheet" style={children ? undefined : { background: groundOf(doc.design) }} data-page={children ? "" : undefined}>
         {children ?? <Artefact />}
       </div>

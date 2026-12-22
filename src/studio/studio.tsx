@@ -12,15 +12,18 @@ import { useDock } from "./dock";
 import { ExportPanel } from "./export-panel";
 import { Hero } from "./hero";
 import { LogoPanel } from "./logo-panel";
-import { ManyExport, ManyPicture } from "./many-export";
+import { ManyBar, ManyExport, ManyPicture } from "./many-export";
 import { ManyPanel } from "./many-panel";
-import { PagePicture, PrintExport, PrintPanel, usePrint } from "./print";
+import { PagePicture, PaperSize, PrintBar, PrintExport } from "./print-export";
+import { PrintPanel } from "./print-panel";
 import { SavedDialog } from "./saved-dialog";
 import { useSavedDesigns } from "./saved";
 import { FullScreen, Stage } from "./stage";
 import { TestPanel } from "./test-panel";
 import { swapTitle, swapUnits, useUnits } from "./units";
 import { useMany } from "./use-many";
+import { useManyFiles } from "./use-many-files";
+import { usePrint } from "./use-print";
 import type { Reach } from "./decoder";
 import { WarningSheet } from "./warnings";
 import "./stage.css";
@@ -54,15 +57,17 @@ function Workplace() {
   useDock(desk, mode === "print" || mode === "many");
   const print = usePrint(mode === "print");
   const many = useMany(mode === "many");
+  const files = useManyFiles(many, mode === "many");
   return (
     <div className="desk" ref={desk} data-mode={mode}>
       <Hero />
       {mode === "print" ? (
-        <Stage low={<PrintExport print={print} keys />}>
+        <Stage low={<PrintExport print={print} />} bar={<PrintBar print={print} />}>
           <PagePicture print={print} />
+          <PaperSize print={print} />
         </Stage>
       ) : mode === "many" ? (
-        <Stage low={<ManyExport many={many} keys />}>
+        <Stage low={<ManyExport files={files} />} bar={<ManyBar many={many} files={files} />}>
           <ManyPicture many={many} />
         </Stage>
       ) : (
@@ -83,7 +88,7 @@ function Workplace() {
           ) : mode === "print" ? (
             <PrintPanel print={print} />
           ) : (
-            <ManyPanel many={many} />
+            <ManyPanel many={many} files={files} />
           )}
           {mode === "code" || mode === "test" ? (
             <section className="export-here" aria-label="Download">
@@ -107,10 +112,15 @@ function Toolbar() {
     top.current?.closest(".work")?.scrollIntoView({ block: "start" });
   };
 
-  // Links from outside and from older versions of the page.
+  // The address says which tab is open, so a reload or a link comes back to it.
   useEffect(() => {
-    if (location.hash === "#saved") setDialog("saved");
-  }, [setDialog]);
+    const wanted = location.hash.slice(1);
+    if (wanted === "saved") setDialog("saved");
+    const tab = modes.find(({ id }) => id === wanted && id !== "code");
+    if (!tab) return;
+    setMode(tab.id);
+    if (scrollY < 8) document.getElementById("studio")?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [setDialog, setMode]);
 
   const file = t("File");
   const change = t("Edit");

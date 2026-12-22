@@ -75,8 +75,8 @@ function candidates(content: string, design: QRDesign, id: TrialId): Omit<Remedy
 const harder = (id: TrialId, a: number, b: number) => (id === "dark" ? a < b : a > b);
 
 /**
- * Tries the changes on the bench and returns those that really pass. Stops at the
- * second one: that is enough to choose from.
+ * Tries the changes on the bench and returns those that really pass, the one that holds
+ * most first. Stops at the second one: that is enough to choose from.
  */
 export function* remediesFor(content: string, design: QRDesign, logo: Picture | null, id: TrialId, width: number, value: number): Generator<void, Remedy[]> {
   const found: Remedy[] = [];
@@ -92,5 +92,5 @@ export function* remediesFor(content: string, design: QRDesign, logo: Picture | 
     found.push({ ...candidate, limit: limit === null || harder(id, value, limit) ? value : limit });
     if (found.length === 2) break;
   }
-  return found;
+  return found.sort((a, b) => Number(harder(id, b.limit, a.limit)) - Number(harder(id, a.limit, b.limit)));
 }
