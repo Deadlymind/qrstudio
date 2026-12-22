@@ -12,7 +12,7 @@
  * meeting at cx cy, ending at x y), 3 (close).
  */
 export type Outline = number[];
-export const op = { move: 0, line: 1, round: 2, close: 3 } as const;
+const op = { move: 0, line: 1, round: 2, close: 3 } as const;
 
 export type ModuleShape = "square" | "rounded" | "extra-rounded" | "dots" | "classy" | "classy-rounded" | "bars" | "liquid";
 

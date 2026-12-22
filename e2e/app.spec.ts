@@ -60,7 +60,29 @@ const open = async (page: Page, size: keyof typeof sizes = "desktop", address = 
   await page.goto(address);
   await settle(page);
 };
+/** Waits until the page has stopped scrolling, which it does smoothly. */
+const still = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        let [last, calm] = [-1, 0];
+        const look = () => {
+          calm = scrollY === last ? calm + 1 : 0;
+          last = scrollY;
+          if (calm > 8) done();
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
+/** Puts something at the top of the window, as a visitor's scrolling would. */
+const bring = async (page: Page, what: Locator) => {
+  await what.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+  await still(page);
+};
 const field = (page: Page) => page.getByRole("textbox", { name: "Type a link" });
+/** One of several, by its name. The choice itself is an invisible field over its picture. */
+const choose = (page: Page | Locator, name: string) => page.getByRole("radio", { name, exact: true }).check();
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 /** The code beside the tool, with the way out below it. */
 const stage = (page: Page) => page.getByRole("complementary", { name: "Your code" });
@@ -98,7 +120,7 @@ test("a link becomes a code with every key, undo takes it back, a reload keeps i
   await field(page).fill("example.com/soup");
 
   // A different step, so that undo has something to take back on its own.
-  await page.getByRole("radio", { name: "Dots", exact: true }).check({ force: true });
+  await choose(page, "Dots");
   await expect(page.getByRole("radio", { name: "Dots", exact: true })).toBeChecked();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.getByRole("radio", { name: "Dots", exact: true })).not.toBeChecked();
@@ -123,14 +145,13 @@ test("downloads what is on the screen in five formats", async ({ page }) => {
   expect(first.bytes.readUInt32BE(16)).toBe(1024);
   expect(await read(page, first.bytes)).toBe("https://example.com/soup");
 
-  await page.locator("#studio").scrollIntoViewIfNeeded();
-  await page.getByRole("heading", { name: "Make it yours" }).scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 900);
+  await bring(page, page.locator("#studio"));
+  await shoot(page, "code.desktop");
   const out = stage(page);
   await expect(out.getByRole("button", { name: "Download PNG" })).toBeVisible();
   await out.getByRole("spinbutton", { name: "Size" }).fill("300");
   for (const [format, ending, type] of [["PNG", "png", "image/png"], ["SVG", "svg", "image/svg+xml"], ["JPEG", "jpg", "image/jpeg"], ["WebP", "webp", "image/webp"]]) {
-    await out.getByText(format, { exact: true }).click();
+    await choose(out, format);
     const file = await saved(page, () => out.getByRole("button", { name: `Download ${format}` }).click());
     expect(file.name).toBe(`example.com-soup.${ending}`);
     expect(await read(page, file.bytes, type), format).toBe("https://example.com/soup");
@@ -140,12 +161,11 @@ test("downloads what is on the screen in five formats", async ({ page }) => {
       expect(file.bytes.length).toBeLessThan(6000);
     }
   }
-  await out.getByText("PDF", { exact: true }).click();
+  await choose(out, "PDF");
   await out.getByRole("spinbutton", { name: "Width", exact: true }).fill("10");
   const pdf = await saved(page, () => out.getByRole("button", { name: "Download PDF" }).click());
   expect(pdf.name).toBe("example.com-soup.pdf");
   expect(pdf.bytes.toString("latin1")).toContain("/MediaBox [0 0 283.4646 283.4646]");
-  await shoot(page, "code.desktop");
 });
 
 test("tests the code with hard photographs and mends what fails", async ({ page }) => {
@@ -153,6 +173,7 @@ test("tests the code with hard photographs and mends what fails", async ({ page 
   await tab(page, "Test").click();
   await expect(page.getByRole("heading", { name: "All 6 photographs read" })).toBeVisible({ timeout: 40_000 });
   await expect(page.locator(".trial-limit").last()).toHaveText(/Up to \d+%/, { timeout: 40_000 });
+  await still(page);
   await shoot(page, "test.desktop");
 
   // Harder and harder, until it fails and says what would help.
@@ -165,7 +186,7 @@ test("tests the code with hard photographs and mends what fails", async ({ page 
 
   // Pale squares fail in the dark, and the way out that is offered really works.
   await tab(page, "Code").click();
-  const colour = page.getByRole("group", { name: "Pattern" }).last().locator("..").getByRole("textbox", { name: "Colour" });
+  const colour = page.getByRole("textbox", { name: "Pattern colour" });
   await colour.fill("#dadada");
   await colour.blur();
   await tab(page, "Test").click();
@@ -184,6 +205,7 @@ test("prints a poster, a table tent and stickers with your own words", async ({ 
   await page.getByRole("textbox", { name: "Headline" }).fill("Soup of the day");
   await page.getByRole("textbox", { name: "Line below it" }).fill("It is leek again.");
   await expect(page.getByRole("img", { name: "The sheet: Soup of the day. It is leek again." })).toBeVisible();
+  await still(page);
   await settle(page);
   await shoot(page, "print.desktop");
 
@@ -198,12 +220,12 @@ test("prints a poster, a table tent and stickers with your own words", async ({ 
   expect(svg.bytes.toString()).toContain('width="210mm" height="297mm"');
   expect(await read(page, svg.bytes, "image/svg+xml")).toBe("https://example.com/soup");
 
-  await page.getByText("Table tent", { exact: true }).click();
+  await choose(page, "Table tent");
   await settle(page);
   await shoot(page, "tent.desktop");
   expect((await saved(page, () => out.getByRole("button", { name: "Download PDF" }).click())).name).toBe("table-tent.pdf");
 
-  await page.getByText("Sticker sheet", { exact: true }).click();
+  await choose(page, "Sticker sheet");
   await expect(page.getByText("15 stickers on a sheet")).toBeVisible();
   await settle(page);
   await shoot(page, "stickers.desktop");
@@ -215,11 +237,12 @@ test("prints a poster, a table tent and stickers with your own words", async ({ 
 test("makes a code for every row of a table", async ({ page }) => {
   await open(page);
   await tab(page, "Many").click();
-  await shoot(page, "many-empty.desktop");
-  await page.getByRole("button", { name: "Try it with the trees of a park" }).click();
+  // It opens with an example that is already made and read back.
+  await expect(page.getByText("Nine trees of a park, as an example.")).toBeVisible();
   await expect(page.getByText("9 codes made and read back.")).toBeVisible({ timeout: 40_000 });
   await page.getByRole("button", { name: "Eaten by the goat" }).click();
   expect(await readScreen(page)).toBe("https://example.com/trees/goat");
+  await still(page);
   await shoot(page, "many.desktop");
   const out = stage(page);
   const file = await saved(page, () => out.getByRole("button", { name: "Download ZIP" }).click());
@@ -237,11 +260,26 @@ test("makes a code for every row of a table", async ({ page }) => {
   await chooser.setFiles({ name: "rooms.csv", mimeType: "text/csv", buffer: Buffer.from("Name;Link\nKitchen;example.com/kitchen\nCellar;not a link\n") });
   await expect(page.getByText("1 code made and read back. 1 row needs a look.")).toBeVisible({ timeout: 40_000 });
   await expect(page.getByText("Enter a valid web address, e.g. example.com/page.")).toBeVisible();
+
+  // Emptied by mistake, taken back, and still there after a reload.
+  const table = page.getByRole("textbox", { name: "Your table" });
+  await page.getByRole("button", { name: "Empty it" }).click();
+  await expect(table).toHaveValue("");
+  await expect(page.getByText("Your codes will show here, one for every row.").first()).toBeVisible();
+  await still(page);
+  await shoot(page, "many-empty.desktop");
+  await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+  await expect(table).toHaveValue(/Kitchen/);
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await settle(page);
+  await tab(page, "Many").click();
+  await expect(table).toHaveValue(/Kitchen/);
 });
 
 test("reads a code from a picture and gives it a new look", async ({ page }) => {
   await open(page);
-  await page.getByText("Wi-Fi", { exact: true }).click();
+  await choose(page, "Wi-Fi");
   await expect(page.getByText("An example, until the fields have something in them")).toBeVisible();
   await page.getByRole("textbox", { name: "Network name (SSID)" }).fill("Slow but kind");
   await page.getByRole("textbox", { name: "Password" }).fill("please-be-patient");
@@ -253,8 +291,9 @@ test("reads a code from a picture and gives it a new look", async ({ page }) => 
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Read a code from a picture" }).click()]);
   await chooser.setFiles({ name: "photo.png", mimeType: "image/png", buffer: old.bytes });
   await expect(page.getByRole("textbox", { name: "Network name (SSID)" })).toHaveValue("Slow but kind");
-  await page.getByText("Sunset", { exact: true }).click();
+  await choose(page, "Sunset");
   expect(await readScreen(page)).toBe("WIFI:T:WPA;S:Slow but kind;P:please-be-patient;;");
+  await bring(page, page.locator("#studio"));
   await shoot(page, "read-and-restyled.desktop");
 
   // A picture without a code says so.
@@ -292,10 +331,14 @@ test("keeps designs under a name", async ({ page }) => {
   await expect(box.getByRole("listitem")).toHaveCount(2);
   await shoot(page, "saved.desktop");
   await box.getByRole("button", { name: "Delete" }).first().click();
-  await expect(box.getByRole("listitem")).toHaveCount(1);
-  await page.getByRole("button", { name: "Undo" }).last().click();
-  await expect(box.getByRole("listitem")).toHaveCount(2);
+  await expect(box.getByText("Deleted Kitchen door (copy)")).toBeVisible();
+  await expect(box.getByRole("button", { name: "Undo" })).toBeFocused();
+  await shoot(page, "saved-deleted.desktop");
+  await page.keyboard.press("Enter");
+  await expect(box.getByRole("button", { name: "Delete" })).toHaveCount(2);
+  await expect(box.getByRole("button", { name: "Delete" }).first()).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(box).toBeHidden();
   await field(page).fill("example.com/bread");
   await page.reload();
   await settle(page);
@@ -314,9 +357,13 @@ test("ten posters hang on the page, and every code on them works", async ({ page
     const text = await read(page, await picture.screenshot());
     expect(text, headline).toBeTruthy();
   }
-  await page.locator("#types").scrollIntoViewIfNeeded();
-  await settle(page);
+  await page.locator("#posters").evaluate((row) => row.scrollTo({ left: 0, behavior: "instant" }));
+  await bring(page, page.locator("#types"));
   await shoot(page, "posters.desktop");
+  await expect(page.getByRole("button", { name: "Previous posters" })).toBeDisabled();
+  await page.getByRole("button", { name: "Next posters" }).click();
+  await expect(page.getByRole("button", { name: "Previous posters" })).toBeEnabled();
+  await expect.poll(() => page.locator("#posters").evaluate((row) => row.scrollLeft)).toBeGreaterThan(300);
   await page.getByRole("button", { name: "Start with this" }).nth(1).click();
   await expect(page.getByRole("textbox", { name: "Network name (SSID)" })).toHaveValue("Slow but kind");
 });
@@ -324,10 +371,9 @@ test("ten posters hang on the page, and every code on them works", async ({ page
 test("the street shows how far a printed code reaches", async ({ page }) => {
   await open(page);
   const person = page.getByRole("slider", { name: "Distance to the code" });
-  await person.scrollIntoViewIfNeeded();
-  await settle(page);
+  await bring(page, page.locator(".street"));
   await shoot(page, "street.desktop");
-  await expect(person).toHaveAttribute("aria-valuetext", "3 m");
+  await expect(person).toHaveAttribute("aria-valuetext", /^3\sm$/);
   const box = await person.boundingBox();
   if (!box) throw new Error("nobody on the street");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -364,6 +410,7 @@ test("can be used without a mouse", async ({ page }) => {
 
   const person = page.getByRole("slider", { name: "Distance to the code" });
   await person.focus();
+  await still(page);
   const before = Number(await person.getAttribute("aria-valuenow"));
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
@@ -380,11 +427,10 @@ test("works on a phone from the first link to the file", async ({ page }) => {
   await shoot(page, "typed.phone");
 
   // The code goes along as a bar at the top.
-  await page.getByRole("heading", { name: "Make it yours" }).scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 300);
-  await settle(page);
+  await bring(page, page.locator("#studio"));
   const bar = stage(page);
-  await expect(bar.getByText("Reads from about")).toBeVisible();
+  await expect(bar.locator(".bar-note")).toContainText("Reads from about");
+  await expect(bar.locator(".bar-note")).toBeVisible();
   expect((await bar.boundingBox())?.y).toBe(0);
   expect((await bar.boundingBox())?.height).toBeLessThan(120);
   await shoot(page, "code.phone");
@@ -393,17 +439,18 @@ test("works on a phone from the first link to the file", async ({ page }) => {
 
   await tab(page, "Test").click();
   await expect(page.getByRole("heading", { name: "All 6 photographs read" })).toBeVisible({ timeout: 40_000 });
+  await still(page);
   await shoot(page, "test.phone");
   await tab(page, "Print").click();
   await page.getByRole("textbox", { name: "Headline" }).fill("Soup of the day");
   const sheet = page.locator(".page-here");
   await sheet.getByRole("button", { name: "Download PDF" }).scrollIntoViewIfNeeded();
-  await settle(page);
+  await still(page);
   await shoot(page, "print.phone");
   expect((await saved(page, () => sheet.getByRole("button", { name: "Download PDF" }).click())).name).toBe("poster.pdf");
   await tab(page, "Many").click();
-  await page.getByRole("button", { name: "Try it with the trees of a park" }).click();
   await expect(page.getByText("9 codes made and read back.")).toBeVisible({ timeout: 40_000 });
+  await still(page);
   await shoot(page, "many.phone");
   expect(await overflow(page)).toEqual([]);
 
@@ -420,8 +467,7 @@ for (const [width, height] of [[1920, 1080], [1024, 768], [768, 1024], [360, 740
     await page.goto("/");
     await settle(page);
     await shoot(page, `top.${width}`);
-    await page.locator("#studio").evaluate((element) => element.scrollIntoView());
-    await settle(page);
+    await bring(page, page.locator("#studio"));
     await shoot(page, `studio.${width}`);
     expect(await overflow(page)).toEqual([]);
   });
@@ -435,9 +481,37 @@ for (const lang of ["de", "ar", "ja"]) {
       await settle(page, 400);
       await shoot(page, `top-${lang}.${size}`);
       expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
-      await page.locator("#studio").evaluate((element) => element.scrollIntoView());
-      await settle(page);
+      await bring(page, page.locator("#studio"));
       await shoot(page, `studio-${lang}.${size}`);
+      await page.keyboard.press("Alt+3");
+      await expect(page.locator(".page:visible").first()).toBeVisible();
+      await still(page);
+      await shoot(page, `print-${lang}.${size}`);
     }
   });
 }
+
+test("looks right at night, on a phone and on a page that is not there", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const size of ["desktop", "phone"] as const) {
+    await open(page, size);
+    for (const part of ["#studio", ".street", "#types"]) {
+      await bring(page, page.locator(part));
+      await shoot(page, `night-${part.replace(/\W/g, "")}.${size}`);
+    }
+    await page.goto("/there-is-nothing-here/");
+    await settle(page);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await shoot(page, `lost.${size}`);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/there-is-nothing-here/");
+  await settle(page);
+  // The hole in the code on this page is real, and so is the way back.
+  expect(await read(page, await page.locator(".lost svg").last().screenshot())).toBe("https://qrstudio.deadlymind.com");
+  await open(page, "phone");
+  for (const part of [".street", "#types"]) {
+    await bring(page, page.locator(part));
+    await shoot(page, `${part.replace(/\W/g, "")}.phone`);
+  }
+});

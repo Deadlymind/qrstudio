@@ -23,7 +23,7 @@ export const samples: readonly Sample[] = [
   { type: "event", values: { title: "Flea market", start: "2027-05-16T00:00", end: "2027-05-16T00:00", allDay: "true", location: "Market square" }, headline: "Flea market", line: "Sunday, 16 May. Straight into your calendar.", ground: "white" },
   { type: "phone", values: { phone: "+44 7700 900350" }, headline: "Found: one tuba", line: "Call and hum to prove it is yours.", ground: "ink" },
   { type: "whatsapp", values: { phone: "+44 7700 900461", message: "I have seen Gerald" }, headline: "Lost parrot", line: "Answers to Gerald. Answers back, too.", ground: "yellow" },
-  { type: "email", values: { to: "complaints@example.com", subject: "I have a complaint" }, headline: "Complaints", line: "We read them out loud on Fridays.", ground: "white" },
+  { type: "email", values: { to: "complaints@example.com", subject: "I have a complaint" }, headline: "Moan here", line: "The best ones are read out loud on Fridays.", ground: "white" },
   { type: "geo", values: { lat: "0", lng: "0", label: "Boat party" }, headline: "Boat party", line: "0° north, 0° east. Bring a boat.", ground: "ink" },
   { type: "text", values: { text: "Look behind the third bench. Bring a spoon." }, headline: "Clue 4", line: "Works without a signal, unlike clue 3.", ground: "yellow" },
 ];

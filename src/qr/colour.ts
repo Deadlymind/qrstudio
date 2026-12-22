@@ -25,7 +25,7 @@ export function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-export const fillColours = (fill: Fill): string[] => (fill.mode === "solid" ? [fill.color] : [fill.color, fill.color2]);
+const fillColours = (fill: Fill): string[] => (fill.mode === "solid" ? [fill.color] : [fill.color, fill.color2]);
 export const patternColours = (design: QRDesign): string[] => [...fillColours(design.dotsFill), ...(design.cornersMatchDots ? [] : [design.cornersSquareColor, design.cornersDotColor])];
 /** A see-through code is judged on white, the surface it most often lands on. */
 export const groundColours = (design: QRDesign): string[] => (design.transparentBackground ? ["#ffffff"] : fillColours(design.background));

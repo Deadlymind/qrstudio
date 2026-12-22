@@ -51,7 +51,7 @@ function edge(buffer: Float32Array, stride: number, height: number, ax: number, 
 }
 
 /** Signed areas of an outline; the running sum of a row is how much of each pixel is inside. */
-export function cover(outline: Outline, scale: number, width: number, height: number): { buffer: Float32Array; stride: number } {
+function cover(outline: Outline, scale: number, width: number, height: number): { buffer: Float32Array; stride: number } {
   const stride = width + 2;
   const buffer = new Float32Array(stride * height);
   let startX = 0;
@@ -87,7 +87,7 @@ export function cover(outline: Outline, scale: number, width: number, height: nu
 }
 
 /** The colour of a fill at a place of the scene. */
-export function colourAt(fill: Fill, size: number): (x: number, y: number, out: number[]) => void {
+function colourAt(fill: Fill, size: number): (x: number, y: number, out: number[]) => void {
   const a = parseHex(fill.color);
   if (fill.mode === "solid") {
     return (_x, _y, out) => {

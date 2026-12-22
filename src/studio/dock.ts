@@ -7,24 +7,31 @@ import { type RefObject, useEffect } from "react";
  * place beside the tool (on phones: in a bar at the top). Only sizes change here; where
  * things stand is the style sheet's business.
  *
- * Sets --code (its size), --give (what a phone has to fill up below it), --p (0 large, 1 docked)
- * and data-docked on the desk.
+ * Sets these on the desk:
+ * --code   the size of the code
+ * --tall   wide windows: the height of its field, which fills the screen at first
+ * --lift   wide windows: how far the column has to move up to show its lower end
+ * --give   phones: what has to be filled up below the shrinking code
+ * --p      phones: 0 large, 1 in the bar
+ * data-moved   the code has begun to shrink
+ * data-away    the words of the poster have made room for the ones beside the tool
  */
 export function useDock(desk: RefObject<HTMLDivElement | null>): void {
   useEffect(() => {
     const root = desk.current;
-    const hero = root?.querySelector<HTMLElement>(".hero");
-    const above = root?.querySelector<HTMLElement>(".hero-top");
-    const stage = root?.querySelector<HTMLElement>(".stage");
-    const sheet = root?.querySelector<HTMLElement>(".sheet");
-    if (!root || !hero || !above || !stage || !sheet) return;
+    const find = (name: string) => root?.querySelector<HTMLElement>(name);
+    const [hero, above, below, stage, sheet, side] = [".hero", ".hero-top", ".hero-low", ".stage", ".sheet", ".stage-low"].map(find);
+    if (!root || !hero || !above || !below || !stage || !sheet || !side) return;
     const wide = matchMedia("(min-width: 960px)");
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let big = 0;
     let small = 0;
+    let tall = 0;
     let top = 0;
     let room = 0;
+    let low = 0;
+    let away = 0;
     let width = 0;
 
     const place = () => {
@@ -33,24 +40,41 @@ export function useDock(desk: RefObject<HTMLDivElement | null>): void {
       const free = room - passed;
       const size = big <= small ? small : still.matches ? (free < big - 1 ? small : big) : Math.min(big, Math.max(small, free));
       const share = big > small ? (big - size) / (big - small) : 1;
-      root.style.setProperty("--code", `${size}px`);
-      root.style.setProperty("--give", `${big - size}px`);
-      root.style.setProperty("--p", share.toFixed(4));
-      root.toggleAttribute("data-docked", share > 0.985);
+      const set = (name: string, value: string) => root.style.setProperty(name, value);
+      set("--code", `${size}px`);
+      root.toggleAttribute("data-moved", share > 0.02);
+      if (wide.matches) {
+        const field = still.matches && size === small ? small : Math.max(size, Math.min(tall, free));
+        set("--tall", `${field}px`);
+        // Once the code has arrived, a column taller than the window moves on until its end is seen.
+        const hidden = Math.max(0, small + low - window.innerHeight);
+        set("--lift", `${-Math.min(hidden, Math.max(0, passed - (room - small)))}px`);
+        // The button beside the tool is in sight by now, so the poster can let go of its own.
+        root.toggleAttribute("data-away", window.innerHeight - field > 220);
+      } else {
+        set("--give", `${big - size}px`);
+        set("--p", share.toFixed(4));
+        root.toggleAttribute("data-away", window.scrollY > away);
+      }
     };
     const measure = () => {
-      // Without --code the sheet has the size the style sheet gives it at the top of the page.
-      for (const name of ["--code", "--give", "--p"]) root.style.removeProperty(name);
-      const at = root.getBoundingClientRect().top + window.scrollY;
-      big = sheet.offsetHeight;
+      // Without these the sheet has the size the style sheet gives it at the top of the page.
+      for (const name of ["--code", "--tall", "--lift", "--give", "--p"]) root.style.removeProperty(name);
+      const scrolled = window.scrollY;
       if (wide.matches) {
+        big = sheet.offsetWidth;
+        tall = sheet.offsetHeight;
         small = stage.clientWidth;
-        top = at;
+        top = root.getBoundingClientRect().top + scrolled;
         room = hero.offsetHeight;
+        low = side.offsetHeight;
       } else {
+        big = sheet.offsetHeight;
         small = Number.parseFloat(getComputedStyle(root).getPropertyValue("--bar")) || 100;
-        top = above.getBoundingClientRect().bottom + window.scrollY;
+        top = above.getBoundingClientRect().bottom + scrolled;
         room = big;
+        // A little early: its lower edge is empty.
+        away = below.getBoundingClientRect().bottom + scrolled - small - 24;
       }
       place();
     };
@@ -68,13 +92,16 @@ export function useDock(desk: RefObject<HTMLDivElement | null>): void {
     window.addEventListener("scroll", scrolled, { passive: true });
     window.addEventListener("resize", resized);
     still.addEventListener("change", measure);
-    // Words of another language or a late typeface move everything below them.
+    // Words of another language, a late typeface or a new warning move everything below them.
+    const heights = () => [above, below, hero, side].map((element) => element.offsetHeight).join();
+    let known = heights();
     const watcher = new ResizeObserver(() => {
-      const next = wide.matches ? hero.offsetHeight : above.getBoundingClientRect().bottom + window.scrollY;
-      if (Math.abs(next - (wide.matches ? room : top)) > 0.5) measure();
+      const now = heights();
+      if (now === known) return;
+      known = now;
+      measure();
     });
-    watcher.observe(above);
-    watcher.observe(hero);
+    for (const element of [above, below, hero, side]) watcher.observe(element);
     return () => {
       cancelAnimationFrame(frame);
       watcher.disconnect();

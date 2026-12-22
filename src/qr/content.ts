@@ -16,7 +16,7 @@ export type ContentType =
   | "geo"
   | "event";
 
-export type FieldKind =
+type FieldKind =
   | "text"
   | "textarea"
   | "email"
@@ -43,7 +43,7 @@ export interface FieldDef {
 
 export type ContentValues = Record<string, string>;
 
-export interface ContentTypeDef {
+interface ContentTypeDef {
   id: ContentType;
   label: string;
   description: string;
@@ -260,7 +260,7 @@ export interface EncodeResult {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export function isValidEmail(v: string) {
+function isValidEmail(v: string) {
   return EMAIL_RE.test(v.trim());
 }
 

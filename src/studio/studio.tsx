@@ -6,7 +6,7 @@ import { useCommands } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { ContentPanel } from "./content-panel";
 import { Desk, formatNames, useDesk, type Mode } from "./desk";
-import { DesignPanel } from "./design-panel";
+import { DesignPanel, DetailsPanel } from "./design-panel";
 import { useDock } from "./dock";
 import { ExportPanel } from "./export-panel";
 import { Hero } from "./hero";
@@ -18,7 +18,9 @@ import { FullScreen, Stage } from "./stage";
 import { TestPanel } from "./test-panel";
 import type { Reach } from "./decoder";
 import { WarningSheet } from "./warnings";
-import "./studio.css";
+import "./stage.css";
+import "./tool.css";
+import "./sheets.css";
 
 const modes: readonly { id: Mode; title: string }[] = [
   { id: "code", title: "Code" },
@@ -68,6 +70,7 @@ function Workplace() {
             <div className="code-mode">
               <ContentPanel />
               <DesignPanel />
+              <DetailsPanel />
             </div>
           ) : mode === "test" ? (
             <TestPanel />
@@ -132,15 +135,15 @@ function Toolbar() {
             aria-selected={id === mode}
             aria-controls="mode-panel"
             tabIndex={id === mode ? 0 : -1}
-            onClick={() => setMode(id)}
+            onClick={() => go(id)}
             onKeyDown={(event) => {
               const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
               if (!step) return;
               event.preventDefault();
               const way = document.documentElement.dir === "rtl" ? -step : step;
               const next = modes[(at + way + modes.length) % modes.length].id;
-              setMode(next);
-              document.getElementById(`mode-${next}`)?.focus();
+              go(next);
+              document.getElementById(`mode-${next}`)?.focus({ preventScroll: true });
             }}
           >
             {title}

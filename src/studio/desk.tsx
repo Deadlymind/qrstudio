@@ -21,7 +21,7 @@ export type Format = "png" | "svg" | "pdf" | "jpeg" | "webp";
 export const formatNames: Record<Format, string> = { png: "PNG", svg: "SVG", pdf: "PDF", jpeg: "JPEG", webp: "WebP" };
 
 type Edit = (change: (doc: Doc) => Doc, label?: string) => void;
-export type DeskValue = {
+type DeskValue = {
   /** Where this app lives, without "https://". */
   address: string;
   doc: Doc;

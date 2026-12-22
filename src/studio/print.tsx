@@ -13,6 +13,7 @@ import type { ContentType, ContentValues } from "@/qr/content";
 import { distanceFor, honest } from "@/qr/reach";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
+import { NoCode } from "./stage";
 import type { Doc } from "./state";
 import { distance, measure, useUnits, width as printed } from "./units";
 
@@ -42,7 +43,7 @@ const spoken = (type: ContentType, values: ContentValues): string => {
   return type === "event" ? values.title : "";
 };
 
-export function wordsFor({ type, contents, piece }: Pick<Doc, "type" | "contents" | "piece">, address: string): Words {
+function wordsFor({ type, contents, piece }: Pick<Doc, "type" | "contents" | "piece">, address: string): Words {
   const [headline, line] = suggestions[type];
   return {
     headline: (piece.headline ?? t(headline)).trim(),
@@ -52,7 +53,7 @@ export function wordsFor({ type, contents, piece }: Pick<Doc, "type" | "contents
   };
 }
 
-export type Print = { pages: Page[] | null; words: Words; title: string };
+type Print = { pages: Page[] | null; words: Words; title: string };
 
 /** The finished sheets, made again shortly after anything changes. */
 export function usePrint(on: boolean): Print {
@@ -84,8 +85,10 @@ export function usePrint(on: boolean): Print {
 /** The first sheet as a drawing. */
 export function PagePicture({ print }: { print: Print }) {
   useLocale();
+  const { shown } = useDesk();
   const page = print.pages?.[0];
   const markup = useMemo(() => (page ? { __html: pageMarkup(page, "sheet") } : null), [page]);
+  if (!shown.scene) return <NoCode />;
   if (!page || !markup) return <p className="page-wait">Setting the words…</p>;
   return <svg className="page" viewBox={`0 0 ${page.width} ${page.height}`} role="img" aria-label={t("The sheet: {words}", { words: [print.words.headline, print.words.line].filter(Boolean).join(". ") })} dangerouslySetInnerHTML={markup} />;
 }

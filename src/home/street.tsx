@@ -27,15 +27,15 @@ export function Street() {
   const units = useUnits();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState({ width: 1440, height: 470 });
+  const [room, setRoom] = useState({ width: 1440, height: 500 });
   const grip = useRef<{ x: number; at: number } | null>(null);
 
   useEffect(() => {
     const element = box.current;
     if (!element) return;
     const watcher = new ResizeObserver(([entry]) => {
-      const { width } = entry.contentRect;
-      if (width) setRoom({ width, height: Math.round(Math.min(500, Math.max(300, width * 0.36))) });
+      const { width, height } = entry.contentRect;
+      if (width && height) setRoom({ width, height });
     });
     watcher.observe(element);
     return () => watcher.disconnect();
@@ -70,7 +70,7 @@ export function Street() {
   const steep = 2.4;
   const toPath = (value: number) => (value <= edge ? value * most : edge * most * (1 + Math.log(value / edge) / steep));
   const fromPath = (path: number) => (path <= edge * most ? path / most : edge * Math.exp((path / (edge * most) - 1) * steep));
-  const go = (value: number) => setMetres(Math.min(farthest, Math.max(nearest, value)));
+  const go = (value: number) => setMetres(Math.min(farthest, Math.max(nearest, value)), "walk");
   const every = scale > 60 ? 1 : scale > 24 ? 5 : 10;
   const marks = Array.from({ length: Math.floor((room.width - wall) / scale / every) }, (_, at) => (at + 1) * every);
   const figure = (outline: number[], rows: number, value: number, base = 0) => <path d={pathData(outline)} transform={`translate(${across(value)} ${up(base + rows / 10)}) scale(${(scale / 10).toFixed(4)})`} />;
@@ -131,7 +131,7 @@ export function Street() {
           grip.current = null;
         }}
       >
-        <svg viewBox={`0 0 ${room.width} ${room.height}`} style={{ aspectRatio: `${room.width} / ${room.height}` }} direction="ltr">
+        <svg viewBox={`0 0 ${room.width} ${room.height}`} preserveAspectRatio="xMidYMax meet" direction="ltr">
           <g className="street-far" aria-hidden="true">
             {/* The house on whose wall it hangs */}
             <path d={`M${across(-9)} ${up(0)}V${up(8.2)}H${across(Math.max(1.1, wide / 2 + 0.35))}V${up(0)}z`} />

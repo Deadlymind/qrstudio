@@ -7,8 +7,8 @@ import { box, circle, place, trace, type ModuleShape, type Outline } from "./out
  * quiet zone. The screen, the SVG, the pixels and the PDF are all made from it, so
  * they cannot differ.
  */
-export type Layer = { part: "pattern" | "frames" | "centres"; outline: Outline; fill: Fill };
-export type Area = { x: number; y: number; width: number; height: number };
+type Layer = { part: "pattern" | "frames" | "centres"; outline: Outline; fill: Fill };
+type Area = { x: number; y: number; width: number; height: number };
 export type Scene = {
   /** Modules along one side, quiet zone included. */
   size: number;
@@ -18,7 +18,7 @@ export type Scene = {
   logo: (Area & { src: string }) | null;
 };
 
-export type LogoRoom = {
+type LogoRoom = {
   /** The modules it takes, counted from the first module of the code. */
   area: Area;
   /** Where the logo itself is drawn, inside the clear space. */

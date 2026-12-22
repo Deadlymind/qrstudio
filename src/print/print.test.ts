@@ -118,7 +118,7 @@ describe("sheets", () => {
   });
 
   it("borrow colours from the code only where the words stay readable", () => {
-    expect(coloursOf("own", DEFAULT_DESIGN)).toEqual({ ground: "#16130b", text: "#ffffff" });
+    expect(coloursOf("own", DEFAULT_DESIGN)).toEqual({ ground: "#000000", text: "#ffffff" });
     const noir = applyTemplate(DEFAULT_DESIGN, TEMPLATES.find(({ id }) => id === "noir") ?? TEMPLATES[0]);
     expect(coloursOf("own", noir)).toEqual({ ground: "#fafafa", text: "#0a0a0a" });
     expect(coloursOf("own", { ...DEFAULT_DESIGN, dotsFill: { ...DEFAULT_DESIGN.dotsFill, color: "#999999" }, background: { ...DEFAULT_DESIGN.background, color: "#aaaaaa" } }).text).toBe("#16130b");

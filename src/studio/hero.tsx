@@ -71,7 +71,7 @@ export function Hero() {
             {making ? t("Making the file…") : t("Download {format}", { format: formatNames[format] })}
           </button>
           <a className="btn-text" href="#studio" onClick={() => setMode("code")}>
-            Give it colours, shapes and a logo
+            Make it yours
           </a>
         </div>
       </div>

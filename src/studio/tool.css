@@ -1,0 +1,470 @@
+/* The tool: four ways to work on one code. */
+
+.work {
+  min-width: 0;
+  background: var(--page);
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  background: var(--page);
+  border-bottom: 5px solid var(--rule);
+}
+.modes {
+  display: flex;
+}
+.modes button {
+  min-height: 68px;
+  padding: 0 0.62em;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.modes button:hover:not([aria-selected="true"]) {
+  background: var(--wash);
+}
+.modes button:focus-visible {
+  outline-offset: -7px;
+}
+.modes [aria-selected="true"] {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding-inline: 8px calc(var(--edge) - 12px);
+}
+.count {
+  position: absolute;
+  top: 1px;
+  inset-inline-end: 0;
+  min-width: 18px;
+  padding: 0 4px;
+  background: var(--fill);
+  color: var(--on-fill);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+@media (min-width: 960px) {
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  .modes button {
+    font-size: clamp(20px, (100vw - var(--dock)) * 0.041, 30px);
+  }
+}
+
+.mode {
+  container: mode / inline-size;
+}
+.panel h2 {
+  font-size: clamp(27px, 2.1vw, 34px);
+}
+.panel h3 {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+/* -------------------------------- code -------------------------------- */
+
+.content,
+.design,
+.details {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  padding: 30px var(--edge) 36px;
+}
+.design,
+.details {
+  border-top: 5px solid var(--rule);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 14px;
+}
+.field,
+.fields > .tick {
+  grid-column: 1 / -1;
+}
+.field-half {
+  grid-column: auto;
+}
+.here {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.read-code {
+  justify-self: start;
+  text-align: start;
+}
+.design > .group {
+  display: grid;
+  gap: 18px;
+  padding-top: 22px;
+  border-top: 2px solid var(--hair);
+}
+.design > h2 + .group {
+  padding-top: 0;
+  border-top: 0;
+}
+/* How a fill is made, and its colour or colours behind it */
+.fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+}
+.fill > .colour {
+  flex: 0 1 158px;
+}
+.fill > :is(.colours, .slide) {
+  flex: 1 0 100%;
+}
+.colours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.logo-place {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 116px;
+  padding: 18px;
+  border: 3px dashed var(--rule);
+}
+.logo-place[data-over] {
+  background: var(--wash);
+}
+.logo-place img {
+  width: 80px;
+  height: 80px;
+  padding: 6px;
+  background: var(--white);
+  object-fit: contain;
+}
+.logo-place > div {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  font-variant-numeric: tabular-nums;
+}
+.facts dt {
+  color: var(--quiet);
+  font-size: 15px;
+}
+.facts dd {
+  font-weight: 700;
+}
+.panel-head {
+  display: grid;
+  gap: 12px;
+}
+
+@container mode (min-width: 720px) {
+  .code-mode {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto 1fr;
+  }
+  .content,
+  .details {
+    padding-inline-end: 28px;
+  }
+  .details {
+    grid-area: 2 / 1;
+    align-self: start;
+  }
+  .design {
+    grid-area: 1 / 2 / 3 / 3;
+    padding-inline-start: 32px;
+    border-top: 0;
+    border-inline-start: 5px solid var(--rule);
+  }
+}
+
+/* -------------------------------- test -------------------------------- */
+
+.test,
+.print,
+.many {
+  display: grid;
+  gap: 26px;
+  padding: 30px var(--edge) 48px;
+}
+.test-back {
+  justify-self: start;
+}
+.trials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.trial {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 8px 8px 12px;
+  text-align: start;
+  line-height: 1.25;
+}
+.trial:hover {
+  background: var(--wash);
+}
+.trial[aria-selected="true"] {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+.photo {
+  width: 100%;
+  aspect-ratio: 1;
+  background: #d9d3bf;
+  image-rendering: pixelated;
+}
+.trial .photo {
+  margin-bottom: 7px;
+}
+.trial-limit {
+  font-size: 14px;
+}
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.verdict-wait {
+  font-weight: 500;
+}
+.verdict-fail {
+  justify-self: start;
+  padding: 1px 8px 1px 6px;
+  background: var(--yellow);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.trial-large {
+  display: grid;
+  gap: 24px;
+  padding-top: 26px;
+  border-top: 5px solid var(--rule);
+}
+.trial-large figure {
+  max-width: 460px;
+}
+.trial-text {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.trial-text h3 {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+.trial-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  min-height: 30px;
+}
+.trial-verdict .verdict {
+  font-size: 19px;
+}
+.remedies {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 3px solid var(--rule);
+}
+.remedies h4 {
+  font-size: 18px;
+  font-weight: 800;
+}
+.remedies ul {
+  display: grid;
+  gap: 10px;
+}
+.remedies li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+@container mode (min-width: 620px) {
+  .trials {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .trial-large {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+
+/* -------------------------------- print ------------------------------- */
+
+.print-what,
+.print-words {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+.print .choices-tiles .choices-row {
+  grid-template-columns: repeat(4, minmax(0, 116px));
+}
+.print .field {
+  grid-column: auto;
+}
+@container mode (min-width: 700px) {
+  .print {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px 40px;
+  }
+  .print .panel-head {
+    grid-column: 1 / -1;
+  }
+}
+
+/* --------------------------------- many ------------------------------- */
+
+.many-in {
+  display: grid;
+  gap: 14px;
+}
+.many-in textarea {
+  font-size: 16px;
+  white-space: pre;
+}
+.many-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.many-map {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 14px;
+}
+.many-map .field {
+  grid-column: auto;
+}
+.many-state {
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.many-table {
+  max-height: 560px;
+  overflow: auto;
+  border-block: 5px solid var(--rule);
+}
+.many-table table {
+  width: 100%;
+  line-height: 1.3;
+}
+.many-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--page);
+  font-weight: 700;
+  text-align: start;
+}
+.many-table :is(th, td) {
+  padding: 4px 12px;
+  height: 46px;
+  overflow-wrap: anywhere;
+}
+.many-table tbody tr {
+  border-top: 2px solid var(--hair);
+  cursor: pointer;
+}
+.many-table tbody tr:hover {
+  background: var(--wash);
+}
+.many-table [aria-selected="true"],
+.many-table [aria-selected="true"]:hover {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+.many-table td button {
+  min-height: 38px;
+  font-weight: 700;
+  text-align: start;
+}
+.many-one {
+  position: absolute;
+  inset: 0;
+}
+.many-none {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  border: 4px dashed var(--yellow);
+  color: var(--yellow);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+.many-none p {
+  max-width: 14em;
+}
+
+/* -------------------------------- narrow ------------------------------ */
+
+@media (max-width: 959px) {
+  .modes button {
+    min-height: 58px;
+    padding: 0 0.5em;
+    font-size: clamp(18px, 5.1vw, 27px);
+  }
+  .tools {
+    gap: 0;
+    padding-inline-end: 4px;
+  }
+  .content,
+  .design,
+  .details {
+    padding-block: 26px 30px;
+  }
+}
+@media (max-width: 620px) {
+  .toolbar {
+    border-bottom-width: 2px;
+  }
+  .modes {
+    flex: 1 0 100%;
+    border-bottom: 5px solid var(--rule);
+  }
+  .modes button {
+    flex: 1 1 auto;
+  }
+  .tools {
+    padding-inline: calc(var(--edge) - 10px);
+  }
+}

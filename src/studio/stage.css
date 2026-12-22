@@ -1,0 +1,548 @@
+/*
+  The poster: its words, the code, and the way out below the code.
+
+  --big   the code at the top of the page, as high as the screen
+  --dock  the code beside the tool, and the width of its column
+  --code  its size right now, set while scrolling (see dock.ts)
+*/
+:root {
+  --dock: clamp(380px, min(40vw, 100svh - 292px), 720px);
+  --big: min(100svh - 64px, 57vw);
+}
+.hero,
+.hero-top,
+.hero-low,
+.stage {
+  --quiet: var(--quiet-sign);
+  --page: var(--sign);
+  --text: var(--on-sign);
+  --rule: var(--on-sign);
+  --hair: var(--on-sign);
+  --wash: color-mix(in srgb, var(--on-sign) 12%, transparent);
+  background: var(--sign);
+  color: var(--on-sign);
+}
+
+/* ------------------------------ the words ----------------------------- */
+
+.hero h1 {
+  font-size: min(calc((100vw - var(--big) - 2 * var(--edge)) * 0.3), 22.8svh);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+}
+.hero h1 label {
+  display: block;
+  cursor: text;
+}
+.hero .fitted {
+  --lines: 2;
+  max-height: 44svh;
+}
+.big-field {
+  display: block;
+  width: 100%;
+  height: clamp(64px, 10svh, 96px);
+  margin-top: clamp(20px, 3.4svh, 32px);
+  padding: 0 0.6em;
+  border: 5px solid var(--on-sign);
+  border-radius: 0;
+  background: var(--field);
+  color: var(--text);
+  font-size: clamp(20px, 2.1vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.big-field:focus-visible {
+  outline: 4px solid var(--on-sign);
+  outline-offset: 0;
+}
+.hero-note {
+  margin-top: 12px;
+  color: var(--quiet-sign);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.hero-low {
+  display: grid;
+  gap: 18px;
+}
+.hero-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+.hero-do .btn {
+  min-height: 60px;
+  padding-inline: 28px;
+  font-size: 20px;
+}
+
+.reach {
+  max-width: 30em;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.reach .quantity {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+  direction: ltr;
+}
+.reach .number {
+  --around: 12px;
+  --fewest: 1.8;
+  min-height: 34px;
+  padding: 0 4px;
+  border-width: 0 0 4px;
+  background: transparent;
+  font-size: 1em;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.reach .number:hover {
+  background: var(--wash);
+}
+.reach[aria-busy="true"] .number {
+  opacity: 0.55;
+}
+.units {
+  min-height: 32px;
+  color: var(--quiet);
+  font-size: 15px;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.units:hover {
+  color: inherit;
+}
+.reach-bad {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 40px;
+  font-size: 19px;
+}
+.reach-bad .hazard,
+.warning .hazard,
+.warning-title .hazard {
+  flex: none;
+  width: 36px;
+  align-self: stretch;
+  min-height: 28px;
+}
+
+.warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.warning-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.warning .btn-line,
+.warning .btn-text {
+  min-height: 40px;
+  font-size: 15px;
+}
+
+/* ------------------------------- the code ----------------------------- */
+
+.sheet {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+.picture,
+.picture > svg,
+.picture > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.picture > canvas {
+  pointer-events: none;
+}
+/* In the middle of its field, which may be higher than the code is wide. */
+.sheet .picture {
+  height: auto;
+  margin: auto;
+  aspect-ratio: 1;
+}
+.example {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 0.45em 1em;
+  background: var(--ink);
+  color: var(--yellow);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+.empty-code {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--white);
+  color: var(--ink);
+  container: empty / inline-size;
+}
+.empty-code svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.2;
+}
+.empty-code p {
+  position: relative;
+  max-width: 15em;
+  padding: 16px;
+  font-size: clamp(16px, 5cqi, 34px);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+/* A sheet to print hangs on the wall that is also in the street further down. */
+.sheet[data-page] {
+  display: grid;
+  place-items: center;
+  padding: 3.5%;
+  background: var(--wall);
+}
+.page {
+  width: 100%;
+  height: 100%;
+}
+.page-wait {
+  color: var(--yellow);
+  font-weight: 700;
+}
+
+/* ------------------------------ the way out --------------------------- */
+
+.stage-low {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 18px 28px 20px;
+}
+.stage-low .reach {
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.export {
+  display: grid;
+  gap: 12px;
+}
+.export-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.export .choices-cells .choice {
+  padding-inline: 12px;
+}
+.export-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.export-size .number {
+  background: var(--field);
+}
+.export-size select {
+  order: 1;
+  width: 40px;
+  height: 44px;
+  margin-inline-start: -8px;
+  padding: 0;
+  border: 2px solid var(--rule);
+  border-radius: 0;
+  background-color: var(--field);
+  background-position:
+    right 18px center,
+    right 11px center;
+  color: transparent;
+  cursor: pointer;
+}
+.export-size select option {
+  color: var(--text);
+  background: var(--field);
+}
+.export-size select + .number {
+  order: 0;
+}
+.export-size span {
+  order: 2;
+}
+.export-main {
+  width: 100%;
+}
+.btn[aria-disabled="true"] {
+  background: transparent;
+  color: var(--quiet);
+  box-shadow: inset 0 0 0 2px var(--quiet);
+}
+.export-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  align-items: center;
+}
+.export-more .btn-text {
+  font-size: 15px;
+  text-decoration-color: transparent;
+}
+.export-more .btn-text:hover:not(:disabled) {
+  text-decoration-color: currentColor;
+}
+.export-more .btn-text:disabled {
+  color: var(--quiet);
+}
+.progress {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+progress {
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  border: 4px solid var(--rule);
+  background: transparent;
+}
+progress::-webkit-progress-bar {
+  background: transparent;
+}
+progress::-webkit-progress-value {
+  background: var(--rule);
+}
+progress::-moz-progress-bar {
+  background: var(--rule);
+}
+
+/* -------------------------- one page, two columns --------------------- */
+
+@media (min-width: 960px) {
+  .desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dock);
+    grid-template-areas:
+      "hero stage"
+      "work stage";
+    background: var(--sign);
+  }
+  .hero {
+    grid-area: hero;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: calc(100svh - 64px);
+    padding: clamp(12px, 3svh, 32px) var(--edge) clamp(20px, 5svh, 44px);
+    padding-inline-end: calc(var(--big) - var(--dock) + var(--edge));
+  }
+  .hero-low {
+    transition:
+      opacity 0.16s,
+      visibility 0.16s;
+  }
+  /* The same line and the same button now stand beside the tool. */
+  [data-away] .hero-low:not(:has(:focus-visible)) {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .stage {
+    grid-area: stage;
+    position: sticky;
+    top: var(--lift, 0px);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    min-height: 100svh;
+  }
+  .sheet {
+    align-self: flex-end;
+    width: var(--code, var(--big));
+    height: var(--tall, calc(100svh - 64px));
+  }
+  .work {
+    grid-area: work;
+    min-height: 100svh;
+  }
+  .bar-note,
+  .page-here,
+  .export-here {
+    display: none;
+  }
+  /* Messages stand over the tool, not over the buttons beside it. */
+  body:has(.desk[data-away]) .k-toasts {
+    inset-inline-end: var(--dock);
+  }
+}
+
+/* ------------------------- phones: a bar at the top ------------------- */
+
+@media (max-width: 959px) {
+  .desk {
+    --bar: 104px;
+    --big: min(100vw, 72svh);
+    display: flex;
+    flex-direction: column;
+    background: var(--sign);
+  }
+  .hero {
+    display: contents;
+  }
+  .hero h1 {
+    font-size: calc((100vw - 2 * var(--edge)) * 0.168);
+  }
+  .hero .fitted {
+    --lines: 1;
+    max-height: none;
+  }
+  .hero-top {
+    order: 1;
+    padding: 4px var(--edge) 16px;
+  }
+  .big-field {
+    height: 60px;
+    margin-top: clamp(14px, 2.6vw, 24px);
+    border-width: 4px;
+  }
+  .hero-note {
+    margin-top: 10px;
+    font-size: 16px;
+  }
+  .stage {
+    order: 2;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    justify-content: flex-end;
+    height: var(--code, var(--big));
+    margin-bottom: var(--give, 0px);
+    overflow: hidden;
+    overflow-anchor: none;
+  }
+  .sheet {
+    width: calc(100% - (100% - var(--bar)) * var(--p, 0));
+    height: 100%;
+  }
+  .sheet .picture {
+    width: auto;
+    height: 100%;
+  }
+  .stage-low {
+    display: none;
+  }
+  .hero-low {
+    order: 3;
+    gap: 14px;
+    padding: 18px var(--edge) 28px;
+  }
+  .hero-low .reach {
+    font-size: 19px;
+  }
+  .work {
+    order: 4;
+    scroll-margin-top: 104px;
+  }
+  /* What stands beside the code in the bar comes once the poster's own words have gone. */
+  .bar-note {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 0 var(--bar);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding-inline: var(--edge) 14px;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.12s;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  [data-away] .bar-note {
+    visibility: visible;
+    opacity: 1;
+  }
+  [data-away] .stage {
+    border-bottom: 5px solid var(--on-sign);
+  }
+  .bar-note .btn {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 6px 16px;
+    font-size: 16px;
+  }
+  .bar-note .warning-title {
+    min-height: 32px;
+  }
+  .bar-note .hazard {
+    width: 26px;
+    min-height: 22px;
+  }
+  [data-moved] .example {
+    display: none;
+  }
+  .page-here,
+  .export-here {
+    display: grid;
+    gap: 18px;
+  }
+  .export-here {
+    margin: 0 var(--edge);
+    padding: 24px 0 44px;
+    border-top: 5px solid var(--rule);
+  }
+  .page-here .page {
+    max-height: 74svh;
+    padding: 16px;
+    background: var(--wall);
+  }
+  .page-here > .many-none {
+    display: none;
+  }
+  .page-here > .empty-code {
+    position: relative;
+    inset: auto;
+    aspect-ratio: 1;
+    max-width: 420px;
+  }
+  .page-here > .many-one {
+    position: relative;
+    inset: auto;
+    aspect-ratio: 1;
+    max-width: 420px;
+  }
+}

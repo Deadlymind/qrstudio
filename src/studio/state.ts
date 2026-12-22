@@ -57,7 +57,7 @@ const record = (value: unknown): Record<string, unknown> => (value && typeof val
 const between = (value: unknown, min: number, max: number, fallback: number) => (typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback);
 const words = (value: unknown) => (typeof value === "string" ? value.slice(0, 300) : null);
 
-export function readPiece(value: unknown): Piece {
+function readPiece(value: unknown): Piece {
   const from = record(value);
   const one = <T extends string>(key: string, list: readonly T[], fallback: T) => (list.includes(from[key] as T) ? (from[key] as T) : fallback);
   const flag = (key: keyof Piece, fallback: boolean) => (typeof from[key] === "boolean" ? (from[key] as boolean) : fallback);

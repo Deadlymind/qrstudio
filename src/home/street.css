@@ -22,13 +22,15 @@
 .street .quantity {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.12em;
+  gap: 0.18em;
   white-space: nowrap;
   direction: ltr;
 }
 .street h2 .number {
+  --fewest: 1;
+  --around: 0.16em;
   min-height: 0;
-  padding: 0 0.05em;
+  padding: 0;
   border-width: 0 0 0.09em;
   background: transparent;
   color: #ffffff;
@@ -66,19 +68,20 @@
   touch-action: pan-y;
   user-select: none;
 }
+/* The height is set here and measured there, so that nothing below moves when the page wakes up. */
 .street-view svg {
   display: block;
   width: 100%;
-  height: auto;
+  height: clamp(300px, 36vw, 500px);
 }
 .street-far {
-  fill: #2f2917;
+  fill: var(--wall);
 }
 .street-lit {
   fill: #6d5a17;
 }
 .street-ground {
-  fill: #2f2917;
+  fill: var(--wall);
 }
 .street-near {
   fill: #a58a26;
@@ -102,7 +105,7 @@
   font-weight: 800;
 }
 .street-distance {
-  stroke: #2f2917;
+  stroke: var(--wall);
   stroke-width: 12px;
   paint-order: stroke;
   font-size: 22px;

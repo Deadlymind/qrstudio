@@ -5,7 +5,7 @@ import { CONTENT_TYPE_MAP, encodeContent, type ContentType, type ContentValues }
  * Whatever is not fully understood stays plain text, because text is written into
  * a new code exactly as it was found.
  */
-export type Understood = { type: ContentType; values: ContentValues; /** The new code says the same in exactly the same characters. */ exact: boolean };
+type Understood = { type: ContentType; values: ContentValues; /** The new code says the same in exactly the same characters. */ exact: boolean };
 
 const fill = (type: ContentType, values: ContentValues): ContentValues => ({ ...CONTENT_TYPE_MAP[type].defaults, ...values });
 

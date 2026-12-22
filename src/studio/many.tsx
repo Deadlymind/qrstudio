@@ -5,9 +5,9 @@ import { logoPicture, scenePicture, sceneSvgFile } from "@/draw/canvas";
 import { readTable } from "@/files/csv";
 import { namer } from "@/files/zip";
 import { locale, plural, rtl, t } from "@/i18n";
-import { save, toast, useCommands } from "@/kit";
+import { save, toast, useCommands, useDraft } from "@/kit";
 import { Choices } from "@/parts/controls";
-import { matchColumns, mostRows, nameColumn, rowsOf, sampleTable, type Mapping, type Row } from "@/many/rows";
+import { matchColumns, mostRows, nameColumn, readSheet, rowsOf, sampleTable, type Mapping, type Row, type Sheet } from "@/many/rows";
 import { prepareLetters, setLetters } from "@/print/letters";
 import { planSheet, stickerPages, type Sticker } from "@/print/pieces";
 import { CONTENT_TYPE_MAP, CONTENT_TYPES, type ContentType } from "@/qr/content";
@@ -18,13 +18,18 @@ import { ask } from "@/work/decoder";
 import { CodePicture } from "./code-picture";
 import { pack } from "./decoder";
 import { useDesk } from "./desk";
+import { groundOf } from "./stage";
 
 /** One code for every row of a table, all in the design of the code on the page. */
 
 type Checked = { key: string; good: Record<number, boolean>; done: boolean };
-export type Many = {
+type Many = {
   text: string;
   setText: (text: string) => void;
+  /** Whether the table is still the one that came with the page. */
+  example: boolean;
+  showExample: () => void;
+  empty: () => void;
   type: ContentType;
   setType: (type: ContentType) => void;
   head: string[];
@@ -43,19 +48,26 @@ export type Many = {
 
 export function useMany(on: boolean): Many {
   const { table, doc } = useDesk();
-  const [text, setText] = useState("");
-  const [type, setType] = useState<ContentType>(doc.type);
+  const [sheet, setSheet] = useState<Sheet>({ text: sampleTable, type: "url", columns: null });
   const [taken, setTaken] = useState(0);
-  const [columns, setColumns] = useState<{ for: string; mapping: Mapping; names: number } | null>(null);
   const [chosen, choose] = useState(0);
   const [checked, setChecked] = useState<Checked | null>(null);
+  const { text, type, columns } = sheet;
+  const example = text === sampleTable;
+  const lay = (next: Sheet) => {
+    setSheet(next);
+    choose(0);
+  };
   // A table that came in as a file replaces what was in the field.
   if (table && table.at !== taken) {
     setTaken(table.at);
-    setText(table.text);
-    setColumns(null);
-    choose(0);
+    lay({ ...sheet, text: table.text, columns: null });
   }
+  const draft = useDraft<Sheet>("table", example ? null : sheet, (stored) => {
+    const kept = readSheet(stored);
+    // Whoever has begun already means what they do.
+    if (kept && example) lay(kept);
+  });
   const later = useDeferredValue(text);
   const read = useMemo(() => readTable(later), [later]);
   // Set by hand, the columns hold as long as the table keeps its headings.
@@ -64,7 +76,7 @@ export function useMany(on: boolean): Many {
     const mapping = matchColumns(type, read);
     return { mapping, names: nameColumn(read, mapping) };
   }, [type, read]);
-  const { mapping, names } = columns?.for === shape ? columns : guess;
+  const { mapping, names } = columns?.shape === shape ? columns : guess;
   const rows = useMemo(() => rowsOf(type, read, mapping, names), [type, read, mapping, names]);
   const { design } = doc;
   const ready = useMemo(() => rows.flatMap(({ result }, at) => (result.payload !== null && encode(result.payload, design.errorCorrection) ? [at] : [])), [rows, design.errorCorrection]);
@@ -102,14 +114,23 @@ export function useMany(on: boolean): Many {
 
   return {
     text,
-    setText,
+    setText: (next) => setSheet((now) => ({ ...now, text: next })),
+    example,
+    showExample: () => {
+      lay({ text: sampleTable, type: "url", columns: null });
+      void draft.forget();
+    },
+    empty: () => {
+      lay({ ...sheet, text: "" });
+      if (!example) toast.info(t("Emptied the table"), { id: "table", action: { label: t("Undo"), onClick: () => lay(sheet) } });
+    },
     type,
-    setType,
+    setType: (next) => setSheet((now) => ({ ...now, type: next })),
     head: read.head,
     mapping,
-    setColumn: (field, column) => setColumns({ for: shape, names, mapping: { ...mapping, [field]: column } }),
+    setColumn: (field, column) => setSheet((now) => ({ ...now, columns: { shape, names, mapping: { ...mapping, [field]: column } } })),
     names,
-    setNames: (column) => setColumns({ for: shape, mapping, names: column }),
+    setNames: (column) => setSheet((now) => ({ ...now, columns: { shape, mapping, names: column } })),
     rows,
     total: read.rows.length,
     checked,
@@ -146,10 +167,20 @@ export function ManyPanel({ many }: { many: Many }) {
             dir="ltr"
             translate="no"
             wrap="off"
+            aria-describedby={`${id}-help`}
             value={many.text}
-            placeholder={sampleTable.split("\n").slice(0, 5).join("\n")}
             onChange={(event) => many.setText(event.currentTarget.value)}
+            onPaste={(event) => {
+              // One's own rows take the place of the example, wherever the cursor is.
+              const pasted = event.clipboardData.getData("text/plain");
+              if (!many.example || !pasted) return;
+              event.preventDefault();
+              many.setText(pasted);
+            }}
           />
+          <p className="note" id={`${id}-help`}>
+            {many.example ? "Nine trees of a park, as an example. Paste your own rows over them." : "Copy the rows in your spreadsheet, with their headings, and paste them here."}
+          </p>
         </div>
         <div className="many-do">
           <button type="button" className="btn-line" onClick={pickTable}>
@@ -157,18 +188,11 @@ export function ManyPanel({ many }: { many: Many }) {
             Open a CSV file
           </button>
           {many.text ? (
-            <button type="button" className="btn-text" onClick={() => many.setText("")}>
+            <button type="button" className="btn-text" onClick={many.empty}>
               Empty it
             </button>
           ) : (
-            <button
-              type="button"
-              className="btn-text"
-              onClick={() => {
-                many.setType("url");
-                many.setText(sampleTable);
-              }}
-            >
+            <button type="button" className="btn-text" onClick={many.showExample}>
               Try it with the trees of a park
             </button>
           )}
@@ -236,7 +260,7 @@ export function ManyPanel({ many }: { many: Many }) {
                         ) : good === undefined ? (
                           <span className="verdict verdict-wait">…</span>
                         ) : good ? (
-                          <span className="verdict verdict-pass">
+                          <span className="verdict">
                             <Check size={16} strokeWidth={4} aria-hidden /> Reads
                           </span>
                         ) : (
@@ -294,8 +318,9 @@ export function ManyPicture({ many }: { many: Many }) {
   }, [payload, doc.design]);
   if (!drawn) return <div className="many-none"><p>{many.rows.length ? "This row makes no code yet." : "Your codes will show here, one for every row."}</p></div>;
   return (
-    <figure className="many-one">
+    <figure className="many-one" style={{ background: groundOf(doc.design) }}>
       <CodePicture code={drawn.code} scene={drawn.scene} label={t("QR code for {name}", { name: row.name })} />
+      {many.example ? <figcaption className="example">An example</figcaption> : null}
     </figure>
   );
 }

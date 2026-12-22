@@ -1,4 +1,4 @@
-import { CONTENT_TYPE_MAP, encodeContent, normalizeUrl, type ContentType, type ContentValues, type EncodeResult } from "@/qr/content";
+import { CONTENT_TYPE_MAP, encodeContent, isContentType, normalizeUrl, type ContentType, type ContentValues, type EncodeResult } from "@/qr/content";
 import type { Table } from "@/files/csv";
 
 /** Turns the rows of a table into contents: which column fills which field, and what is wrong with a row. */
@@ -87,7 +87,7 @@ export function nameColumn({ head }: Table, mapping: Mapping): number {
 const yes = (value: string) => /^(?:true|yes|y|1|x)$/i.test(value.trim());
 
 /** Puts what people write in tables into the form the fields have. */
-export function clean(type: ContentType, values: ContentValues): ContentValues {
+function clean(type: ContentType, values: ContentValues): ContentValues {
   const out = { ...values };
   if (type === "wifi") {
     const wanted = out.security.trim().toUpperCase();
@@ -123,7 +123,22 @@ export function rowsOf(type: ContentType, { rows }: Table, mapping: Mapping, nam
   });
 }
 
-/** Signs for the trees of a park, for people who want to see how it works first. */
+/** Which column goes where, set by hand. It holds as long as the table keeps its headings, which `shape` names. */
+type Columns = { shape: string; mapping: Mapping; names: number };
+/** What this browser keeps of a table. */
+export type Sheet = { text: string; type: ContentType; columns: Columns | null };
+
+/** Makes a safe table out of whatever was kept, or null. */
+export function readSheet(value: unknown): Sheet | null {
+  if (!value || typeof value !== "object") return null;
+  const { text, type, columns } = value as Record<string, unknown>;
+  if (typeof text !== "string" || !isContentType(type)) return null;
+  const { shape, mapping, names } = (columns && typeof columns === "object" ? columns : {}) as Record<string, unknown>;
+  const whole = typeof shape === "string" && Number.isInteger(names) && !!mapping && typeof mapping === "object" && Object.values(mapping).every(Number.isInteger);
+  return { text, type, columns: whole ? { shape, names: names as number, mapping: mapping as Mapping } : null };
+}
+
+/** Signs for the trees of a park. The first table there is, so that everybody sees how it works. */
 export const sampleTable = `Name,Link
 Old oak,https://example.com/trees/old-oak
 Not the old oak,https://example.com/trees/not-the-old-oak

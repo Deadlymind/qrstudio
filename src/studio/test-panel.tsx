@@ -98,7 +98,7 @@ function Photo({ photo, label }: { photo: Picture | undefined; label: string }) 
 function Verdict({ passed }: { passed: boolean | undefined }) {
   if (passed === undefined) return <span className="verdict verdict-wait">Taking the picture…</span>;
   return passed ? (
-    <span className="verdict verdict-pass">
+    <span className="verdict">
       <Check size={18} strokeWidth={4} aria-hidden /> Reads
     </span>
   ) : (
@@ -110,7 +110,7 @@ function Verdict({ passed }: { passed: boolean | undefined }) {
 
 export function TestPanel() {
   useLocale();
-  const { doc, shown, missing } = useDesk();
+  const { doc, shown, missing, setMode } = useDesk();
   const units = useUnits();
   const { bench } = useBench(shown.content, doc.design, doc.width);
   const [chosen, setChosen] = useState<TrialId>("far");
@@ -122,7 +122,21 @@ export function TestPanel() {
     setChosen(id);
     if (focus) document.getElementById(`${pane}-${id}`)?.focus();
   };
-  if (!shown.scene) return <p className="lead">{missing ? <span data-user-content="">{missing}</span> : null}</p>;
+  if (!shown.scene) {
+    return (
+      <section className="panel test" aria-labelledby="test-title">
+        <div className="panel-head">
+          <h2 id="test-title">There is no code to photograph yet</h2>
+          <p className="lead" data-user-content="">
+            {missing}
+          </p>
+        </div>
+        <button type="button" className="btn-line test-back" onClick={() => setMode("code")}>
+          Go to the fields
+        </button>
+      </section>
+    );
+  }
   return (
     <section className="panel test" aria-labelledby="test-title">
       <div className="panel-head">

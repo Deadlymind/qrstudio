@@ -1,28 +1,30 @@
 "use client";
-import { Copy, Download, FolderOpen, Pencil, Trash2, X } from "lucide-react";
+import { Check, Copy, Download, FolderOpen, Pencil, Trash2, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { SceneArt } from "@/draw/scene-art";
 import { mimeOf, scenePicture } from "@/draw/canvas";
 import { namer } from "@/files/zip";
 import { locale, t } from "@/i18n";
-import { save, toast } from "@/kit";
+import { save } from "@/kit";
 import { CONTENT_TYPE_MAP, encodeContent, fitDesignName, summarizeContent } from "@/qr/content";
 import { encode } from "@/qr/encode";
 import { buildScene } from "@/qr/scene";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
-import { dropDesign, keepDesign, newId, StorageFullError, useSavedDesigns, type SavedDesign } from "./saved";
+import { dropDesign, keepDesign, newestFirst, newId, StorageFullError, useSavedDesigns, type SavedDesign } from "./saved";
 
-/** Runs a change to the saved designs and says what went wrong if it did. */
-const attempt = (work: () => void): boolean => {
+/** Runs a change to the saved designs. Gives back what went wrong, if something did. */
+const attempt = (work: () => void): string | null => {
   try {
     work();
-    return true;
+    return null;
   } catch (error) {
-    toast.error(t("Couldn't save the design."), { description: error instanceof StorageFullError ? t("Browser storage is full. Delete some saved designs or use a smaller logo.") : t("This browser does not let the page keep anything.") });
-    return false;
+    const why = error instanceof StorageFullError ? t("Browser storage is full. Delete some saved designs or use a smaller logo.") : t("This browser does not let the page keep anything.");
+    return `${t("Couldn't save the design.")} ${why}`;
   }
 };
+
+const nameOf = (entry: SavedDesign): string => entry.name || summarizeContent(entry.contentType, entry.content, t);
 
 export function SavedDialog() {
   useLocale();
@@ -49,11 +51,29 @@ export function SavedDialog() {
   );
 }
 
+type News = { good: boolean; text: string };
+
+/** What has just happened. It stands where it happened, because nothing outside an open dialog can be reached. */
+function Told({ news }: { news: News | null }) {
+  return (
+    <p className="saved-news" role="status" data-user-content="">
+      {news ? news.good ? <Check size={20} strokeWidth={4} aria-hidden /> : <span className="hazard" aria-hidden="true" /> : null}
+      {news?.text}
+    </p>
+  );
+}
+
 function Contents({ close }: { close: () => void }) {
   const { doc, edit, name, missing } = useDesk();
   const list = useSavedDesigns();
   const id = useId();
   const [title, setTitle] = useState(() => doc.saved?.name ?? fitDesignName(name));
+  const [news, setNews] = useState<News | null>(null);
+  // Deleted ones keep their place until the dialog closes, with a way back.
+  const [dropped, setDropped] = useState<readonly SavedDesign[]>([]);
+  const [returned, setReturned] = useState<string | null>(null);
+  const gone = dropped.filter((entry) => !list.some((each) => each.id === entry.id));
+  const shown = gone.length ? [...list, ...gone].sort(newestFirst) : list;
   const known = doc.saved && list.some((entry) => entry.id === doc.saved?.id) ? doc.saved : null;
   const keep = (asNew: boolean) => {
     const now = Date.now();
@@ -68,9 +88,9 @@ function Contents({ close }: { close: () => void }) {
       content: doc.contents[doc.type],
       design: doc.design,
     };
-    if (!attempt(() => keepDesign(design))) return;
-    edit((current) => ({ ...current, saved: { id: design.id, name: wanted } }), "saved");
-    toast.success(t(before ? "Changes saved" : "Design saved"), { id: "kept", description: t("It stays in this browser. Nothing is uploaded.") });
+    const wrong = attempt(() => keepDesign(design));
+    setNews(wrong ? { good: false, text: wrong } : { good: true, text: t(before ? "Changes saved" : "Design saved") });
+    if (!wrong) edit((current) => ({ ...current, saved: { id: design.id, name: wanted } }), "saved");
   };
   return (
     <>
@@ -89,9 +109,19 @@ function Contents({ close }: { close: () => void }) {
       >
         <div className="field">
           <label htmlFor={id}>Name</label>
-          <input id={id} type="text" maxLength={80} dir="auto" value={title} onChange={(event) => setTitle(event.currentTarget.value)} />
+          <input
+            id={id}
+            type="text"
+            maxLength={80}
+            dir="auto"
+            value={title}
+            onChange={(event) => {
+              setTitle(event.currentTarget.value);
+              setNews(null);
+            }}
+          />
         </div>
-        <button type="submit" className="btn" disabled={!!missing}>
+        <button type="submit" className="btn" disabled={!!missing} aria-describedby={missing ? `${id}-why` : undefined}>
           {known ? "Save changes" : "Save design"}
         </button>
         {known ? (
@@ -100,16 +130,47 @@ function Contents({ close }: { close: () => void }) {
           </button>
         ) : null}
         {missing ? (
-          <p className="note" data-user-content="">
+          <p className="note saved-news" id={`${id}-why`} data-user-content="">
             {missing}
           </p>
         ) : null}
+        <Told news={news} />
       </form>
-      {list.length ? (
+      {shown.length ? (
         <ul className="saved-list">
-          {list.map((entry) => (
-            <Entry key={entry.id} entry={entry} />
-          ))}
+          {shown.map((entry) =>
+            gone.includes(entry) ? (
+              <li key={entry.id} className="saved-gone">
+                <p id={`${id}-${entry.id}`} data-user-content="">
+                  {t("Deleted {name}", { name: nameOf(entry) })}
+                </p>
+                <button
+                  type="button"
+                  className="btn-line"
+                  aria-describedby={`${id}-${entry.id}`}
+                  autoFocus
+                  onClick={() => {
+                    const wrong = attempt(() => keepDesign(entry));
+                    if (wrong) setNews({ good: false, text: wrong });
+                    else setReturned(entry.id);
+                  }}
+                >
+                  Undo
+                </button>
+              </li>
+            ) : (
+              <Entry
+                key={entry.id}
+                entry={entry}
+                returned={returned === entry.id}
+                drop={() => {
+                  const wrong = attempt(() => dropDesign(entry.id));
+                  if (wrong) setNews({ good: false, text: wrong });
+                  else setDropped([...dropped.filter(({ id }) => id !== entry.id), entry]);
+                }}
+              />
+            ),
+          )}
         </ul>
       ) : (
         <p className="saved-none">Nothing saved yet. Give the code on the page a name, and you will find it here next time.</p>
@@ -121,24 +182,41 @@ function Contents({ close }: { close: () => void }) {
   );
 }
 
-function Entry({ entry }: { entry: SavedDesign }) {
+function Entry({ entry, returned, drop }: { entry: SavedDesign; /** Just back from being deleted, so the focus goes on from here. */ returned: boolean; drop: () => void }) {
   const { openSaved } = useDesk();
   const id = useId().replace(/[^\w-]/g, "");
   const [renaming, setRenaming] = useState<string | null>(null);
-  const name = entry.name || summarizeContent(entry.contentType, entry.content, t);
+  const [news, setNews] = useState<News | null>(null);
+  const name = nameOf(entry);
   const scene = useMemo(() => {
     const { payload } = encodeContent(entry.contentType, entry.content);
     const code = payload ? encode(payload, entry.design.errorCorrection) : null;
     return code && buildScene(code, entry.design);
   }, [entry]);
+  const tell = (wrong: string | null, text?: string) => setNews(wrong ? { good: false, text: wrong } : text ? { good: true, text } : null);
   const rename = () => {
     const wanted = fitDesignName((renaming ?? "").trim());
-    if (wanted && wanted !== entry.name) attempt(() => keepDesign({ ...entry, name: wanted, updatedAt: Date.now() }));
+    if (wanted && wanted !== entry.name) tell(attempt(() => keepDesign({ ...entry, name: wanted, updatedAt: Date.now() })));
     setRenaming(null);
   };
-  const remove = () => {
-    if (!attempt(() => dropDesign(entry.id))) return;
-    toast.info(t("Deleted {name}", { name }), { id: "dropped", action: { label: t("Undo"), onClick: () => attempt(() => keepDesign(entry)) } });
+  const duplicate = () => {
+    const now = Date.now();
+    const copied = fitDesignName(t("{name} (copy)", { name }));
+    tell(
+      attempt(() => keepDesign({ ...entry, id: newId(), name: copied, createdAt: now, updatedAt: now })),
+      t("Saved {name}", { name: copied }),
+    );
+  };
+  const picture = () => {
+    if (!scene) return;
+    const file = namer()(name, "png", "qr-code");
+    scenePicture(scene, "png", entry.design.size).then(
+      (blob) => {
+        save(new Blob([blob], { type: mimeOf.png }), file, { quiet: true });
+        tell(null, t("Saved {name}", { name: file }));
+      },
+      () => tell(t("Export failed.")),
+    );
   };
   return (
     <li>
@@ -174,7 +252,7 @@ function Entry({ entry }: { entry: SavedDesign }) {
             }}
           />
         )}
-        <p>
+        <p className="saved-about">
           <span>{CONTENT_TYPE_MAP[entry.contentType].label}</span>
           {entry.updatedAt ? (
             <time dateTime={new Date(entry.updatedAt).toISOString()} data-user-content="">
@@ -191,35 +269,21 @@ function Entry({ entry }: { entry: SavedDesign }) {
             <Pencil size={18} aria-hidden />
             Rename
           </button>
-          <button
-            type="button"
-            className="btn-text"
-            onClick={() => {
-              const now = Date.now();
-              attempt(() => keepDesign({ ...entry, id: newId(), name: fitDesignName(t("{name} (copy)", { name })), createdAt: now, updatedAt: now }));
-            }}
-          >
+          <button type="button" className="btn-text" onClick={duplicate}>
             <Copy size={18} aria-hidden />
             Duplicate
           </button>
-          <button
-            type="button"
-            className="btn-text"
-            disabled={!scene}
-            onClick={() => {
-              if (scene) void scenePicture(scene, "png", entry.design.size).then((blob) => save(new Blob([blob], { type: mimeOf.png }), namer()(name, "png", "qr-code")), () => toast.error(t("Export failed.")));
-            }}
-          >
+          <button type="button" className="btn-text" disabled={!scene} onClick={picture}>
             <Download size={18} aria-hidden />
             <span translate="no">PNG</span>
           </button>
-          <button type="button" className="btn-text" onClick={remove}>
+          <button type="button" className="btn-text" autoFocus={returned} onClick={drop}>
             <Trash2 size={18} aria-hidden />
             Delete
           </button>
         </div>
+        <Told news={news} />
       </div>
     </li>
   );
 }
-

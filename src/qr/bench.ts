@@ -10,7 +10,7 @@ import { subjectOf } from "./subject";
 export const trialIds = ["far", "blur", "tilt", "dark", "round", "dirt"] as const;
 export type TrialId = (typeof trialIds)[number];
 
-export type Trial = {
+type Trial = {
   id: TrialId;
   /** From easy to hard. The slider runs over these. */
   steps: readonly number[];
@@ -23,7 +23,7 @@ export type Trial = {
 const nearFor = (modules: number) => (modules < 60 ? 5 : modules < 90 ? 4 : 3);
 const count = (from: number, to: number, by: number) => Array.from({ length: Math.round((to - from) / by) + 1 }, (_, at) => Number((from + at * by).toFixed(4)));
 
-export const trials: readonly Trial[] = [
+const trials: readonly Trial[] = [
   // Metres are turned into pixels by `shotFor`, which knows how wide the code is printed.
   { id: "far", steps: [0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.5, 1.8, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50], usual: 1.2, shot: () => ({}) },
   // How wide a sharp point gets, in modules. A normal curve is 2.355 deviations wide at half its height.
@@ -39,7 +39,7 @@ export const trialOf = (id: TrialId): Trial => trials.find((trial) => trial.id =
 export const usualFor = (id: TrialId, width: number): number => (id === "far" ? honest(width * 10) : trialOf(id).usual);
 
 /** `width` is the printed width in metres. */
-export function shotFor(id: TrialId, value: number, subject: Subject, width: number): Shot {
+function shotFor(id: TrialId, value: number, subject: Subject, width: number): Shot {
   // Nearer than eight pixels per module nothing gets better, only slower.
   if (id === "far") return { pixels: Math.min(8, pixelsFor(width, subject.modules, value)) };
   return { pixels: nearFor(subject.modules), clean: subject.corner, ...trialOf(id).shot(value) };
@@ -77,7 +77,7 @@ export type RemedyId = "quiet" | "free-level" | "level" | "contrast" | "square" 
 export type Remedy = { id: RemedyId; patch: Partial<QRDesign>; /** What it holds afterwards. */ limit: number };
 
 /** Changes worth trying, the ones that cost the design least first. */
-export function candidates(content: string, design: QRDesign, id: TrialId): Omit<Remedy, "limit">[] {
+function candidates(content: string, design: QRDesign, id: TrialId): Omit<Remedy, "limit">[] {
   const list: Omit<Remedy, "limit">[] = [];
   const at = levels.indexOf(design.errorCorrection);
   const free = freeLevel(content, design.errorCorrection);

@@ -5,7 +5,7 @@ import type { Picture } from "./raster";
  * An independent decoder. It shares no code with the encoder, so when it returns
  * the bytes that went in, the code is right.
  */
-export type Found = { bytes: Uint8Array; text: string; corners: { x: number; y: number }[] };
+type Found = { bytes: Uint8Array; text: string; corners: { x: number; y: number }[] };
 
 export function read(picture: Picture, polarity: "either" | "dark" | "light" = "either"): Found | null {
   // jsQR has an option for light codes only, but it crashes, so the picture is turned into its negative here.

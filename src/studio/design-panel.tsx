@@ -54,6 +54,15 @@ export function DesignPanel() {
       {code ? <Shapes code={code} /> : null}
       <Colours />
       <Logo />
+    </section>
+  );
+}
+
+/** What few people have to touch: how much damage the code survives, its border and its figures. */
+export function DetailsPanel() {
+  return (
+    <section className="panel details" aria-labelledby="details-title">
+      <h2 id="details-title">Details</h2>
       <Details />
     </section>
   );
@@ -100,15 +109,21 @@ function Shapes({ code }: { code: Code }) {
   );
 }
 
-function FillFields({ legend, fill, onChange }: { legend: string; fill: Fill; onChange: (fill: Fill) => void }) {
-  const blend = fill.mode !== "solid";
+/** A fill in one row: how it is made, and its colour. A blend has two of them, below. */
+function FillFields({ legend, colour, fill, onChange }: { legend: string; /** The name of the one colour, for those who don't see what it stands beside. */ colour: string; fill: Fill; onChange: (fill: Fill) => void }) {
+  const first = (color: string) => onChange({ ...fill, color });
+  const [start, end] = fill.mode === "radial" ? ["Middle", "Edge"] : ["Start", "End"];
   return (
     <div className="fill">
       <Choices legend={legend} value={fill.mode} options={fillModes} onChange={(mode) => onChange({ ...fill, mode })} />
-      <div className="colours">
-        <ColourField label={blend ? (fill.mode === "radial" ? "Middle" : "Start") : "Colour"} value={fill.color} onChange={(color) => onChange({ ...fill, color })} />
-        {blend ? <ColourField label={fill.mode === "radial" ? "Edge" : "End"} value={fill.color2} onChange={(color2) => onChange({ ...fill, color2 })} /> : null}
-      </div>
+      {fill.mode === "solid" ? (
+        <ColourField label={colour} quiet value={fill.color} onChange={first} />
+      ) : (
+        <div className="colours">
+          <ColourField label={start} value={fill.color} onChange={first} />
+          <ColourField label={end} value={fill.color2} onChange={(color2) => onChange({ ...fill, color2 })} />
+        </div>
+      )}
       {fill.mode === "linear" ? <Slide label="Angle" unit="°" min={0} max={360} step={5} value={(fill.rotation + 360) % 360} onChange={(rotation) => onChange({ ...fill, rotation })} /> : null}
     </div>
   );
@@ -133,14 +148,12 @@ function Colours() {
           if (chosen) restyle({ dotsFill: solid(chosen.color), background: solid(chosen.ground), cornersMatchDots: true, transparentBackground: false }, "palette");
         }}
       />
-      <div className="fills">
-        <FillFields legend="Pattern" fill={dotsFill} onChange={(next) => restyle({ dotsFill: next }, "pattern colour")} />
-        <div>
-          {transparentBackground ? null : <FillFields legend="Background" fill={background} onChange={(next) => restyle({ background: next }, "ground colour")} />}
-          <Tick label="Transparent background" checked={transparentBackground} onChange={(next) => restyle({ transparentBackground: next })} />
-        </div>
+      <FillFields legend="Pattern" colour="Pattern colour" fill={dotsFill} onChange={(next) => restyle({ dotsFill: next }, "pattern colour")} />
+      {transparentBackground ? null : <FillFields legend="Background" colour="Background colour" fill={background} onChange={(next) => restyle({ background: next }, "ground colour")} />}
+      <div>
+        <Tick label="Transparent background" checked={transparentBackground} onChange={(next) => restyle({ transparentBackground: next })} />
+        <Tick label="Corners in the colour of the pattern" checked={cornersMatchDots} onChange={(next) => restyle({ cornersMatchDots: next })} />
       </div>
-      <Tick label="Corners in the colour of the pattern" checked={cornersMatchDots} onChange={(next) => restyle({ cornersMatchDots: next })} />
       {cornersMatchDots ? null : (
         <div className="colours">
           <ColourField label="Corner frames" value={design.cornersSquareColor} onChange={(cornersSquareColor) => restyle({ cornersSquareColor }, "frame colour")} />
@@ -228,8 +241,7 @@ function Details() {
   const { recovery } = ECC_LEVELS.find(({ value }) => value === design.errorCorrection) ?? ECC_LEVELS[1];
   const bytes = new TextEncoder().encode(shown.content).length;
   return (
-    <div className="group">
-      <h3>Details</h3>
+    <>
       <div aria-describedby={note}>
         <Choices legend="Error correction" value={design.errorCorrection} options={levels} onChange={(errorCorrection) => restyle({ errorCorrection }, "level")} />
         <p className="note" id={note} data-user-content="">
@@ -255,6 +267,6 @@ function Details() {
           </div>
         </dl>
       ) : null}
-    </div>
+    </>
   );
 }

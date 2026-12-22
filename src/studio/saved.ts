@@ -40,11 +40,19 @@ function read(entry: unknown): SavedDesign | null {
   };
 }
 
+/** In this order, so that a deleted one that comes back is where it was. */
+export const newestFirst = (a: SavedDesign, b: SavedDesign): number => b.createdAt - a.createdAt;
+
 function parse(raw: string | null): readonly SavedDesign[] {
   if (!raw) return none;
   try {
     const list: unknown = JSON.parse(raw);
-    return Array.isArray(list) ? list.map(read).filter((entry) => entry !== null) : none;
+    return Array.isArray(list)
+      ? list
+          .map(read)
+          .filter((entry) => entry !== null)
+          .sort(newestFirst)
+      : none;
   } catch {
     return none;
   }
@@ -53,7 +61,7 @@ function parse(raw: string | null): readonly SavedDesign[] {
 let known: string | null | undefined;
 let list: readonly SavedDesign[] = none;
 /** Reads the store again only when it has changed. */
-export function savedDesigns(): readonly SavedDesign[] {
+function savedDesigns(): readonly SavedDesign[] {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(key);

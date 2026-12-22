@@ -10,7 +10,7 @@ export function crc32(bytes: Uint8Array): number {
   return (value ^ 0xffffffff) >>> 0;
 }
 
-export type Entry = { name: string; bytes: Uint8Array<ArrayBuffer> };
+type Entry = { name: string; bytes: Uint8Array<ArrayBuffer> };
 
 export function zip(entries: readonly Entry[], when: Date): Blob {
   const time = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1);

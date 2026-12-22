@@ -13,7 +13,7 @@ export type Fill = {
 };
 
 export type FrameShape = "square" | "extra-rounded" | "dot" | "rounded" | "classy" | "dots";
-export type CentreShape = FrameShape;
+type CentreShape = FrameShape;
 
 export type QRDesign = {
   dotsType: ModuleShape;
@@ -42,16 +42,14 @@ export type QRDesign = {
   size: number;
 };
 
-export const ink = "#16130b";
-
 export const DEFAULT_DESIGN: QRDesign = {
   dotsType: "square",
-  dotsFill: { mode: "solid", color: ink, color2: "#7a5c00", rotation: 45 },
+  dotsFill: { mode: "solid", color: "#000000", color2: "#7a5c00", rotation: 45 },
   cornersMatchDots: true,
   cornersSquareType: "square",
-  cornersSquareColor: ink,
+  cornersSquareColor: "#000000",
   cornersDotType: "square",
-  cornersDotColor: ink,
+  cornersDotColor: "#000000",
   background: { mode: "solid", color: "#ffffff", color2: "#fff1c2", rotation: 0 },
   transparentBackground: false,
   quietZone: 4,
@@ -107,7 +105,7 @@ export const MAX_SIZE = 4096;
 
 /* ------------------------------- templates ------------------------------ */
 
-export type Template = { id: string; name: string; design: Partial<QRDesign> };
+type Template = { id: string; name: string; design: Partial<QRDesign> };
 
 export const solid = (color: string): Fill => ({ mode: "solid", color, color2: color, rotation: 0 });
 const linear = (color: string, color2: string, rotation = 45): Fill => ({ mode: "linear", color, color2, rotation });
@@ -115,7 +113,6 @@ const radial = (color: string, color2: string): Fill => ({ mode: "radial", color
 
 export const TEMPLATES: readonly Template[] = [
   { id: "classic", name: "Classic", design: { dotsType: "square", dotsFill: solid("#000000"), cornersMatchDots: true, cornersSquareType: "square", cornersDotType: "square", background: solid("#ffffff") } },
-  { id: "road-sign", name: "Road sign", design: { dotsType: "square", dotsFill: solid(ink), cornersMatchDots: true, cornersSquareType: "extra-rounded", cornersDotType: "square", background: solid("#ffd22e") } },
   { id: "soft-ink", name: "Soft Ink", design: { dotsType: "rounded", dotsFill: solid("#1e293b"), cornersMatchDots: true, cornersSquareType: "extra-rounded", cornersDotType: "dot", background: solid("#ffffff") } },
   { id: "corporate", name: "Corporate", design: { dotsType: "square", dotsFill: solid("#1e3a8a"), cornersMatchDots: false, cornersSquareType: "square", cornersSquareColor: "#1e40af", cornersDotType: "square", cornersDotColor: "#2563eb", background: solid("#ffffff") } },
   { id: "ocean", name: "Ocean", design: { dotsType: "dots", dotsFill: linear("#0e7490", "#1d4ed8", 90), cornersMatchDots: false, cornersSquareType: "extra-rounded", cornersSquareColor: "#0c4a6e", cornersDotType: "dot", cornersDotColor: "#0369a1", background: solid("#f0f9ff") } },
@@ -132,8 +129,12 @@ export const TEMPLATES: readonly Template[] = [
 /** A template changes the look and leaves the logo, the size and the quiet zone alone. */
 export const applyTemplate = (base: QRDesign, template: Template): QRDesign => ({ ...base, ...template.design, transparentBackground: false });
 
+/** What can be seen of a value: a solid fill has a second colour too, but nobody sees it. */
+const visible = (value: QRDesign[keyof QRDesign] | undefined): string =>
+  value && typeof value === "object" ? (value.mode === "solid" ? value.color : [value.mode, value.color, value.color2, value.mode === "linear" ? value.rotation : ""].join()) : String(value);
+
 export const isTemplate = (design: QRDesign, template: Template): boolean =>
-  !design.transparentBackground && (Object.keys(template.design) as (keyof QRDesign)[]).every((key) => JSON.stringify(design[key]) === JSON.stringify(template.design[key]));
+  !design.transparentBackground && (Object.keys(template.design) as (keyof QRDesign)[]).every((key) => visible(design[key]) === visible(template.design[key]));
 
 /** Pairs of pattern and ground that read well. */
 export const PALETTES: readonly { name: string; color: string; ground: string }[] = [

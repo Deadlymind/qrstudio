@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readTable } from "@/files/csv";
 import type { ContentType } from "@/qr/content";
-import { matchColumns, mostRows, nameColumn, rowsOf, sampleTable } from "./rows";
+import { matchColumns, mostRows, nameColumn, readSheet, rowsOf, sampleTable } from "./rows";
 
 const make = (type: ContentType, text: string) => {
   const table = readTable(text);
@@ -42,6 +42,13 @@ describe("one code for every row", () => {
     expect(rows.map(({ result }) => !!result.payload)).toEqual([true, false, false]);
     expect(rows[1].result.errors.url).toBeTruthy();
     expect(rows[2].result.empty).toBe(true);
+  });
+  it("takes back only a table that is whole", () => {
+    const kept = { text: "Name;Link", type: "url", columns: { shape: "url:Name\u0000Link", mapping: { url: 1 }, names: 0 } };
+    expect(readSheet(kept)).toEqual(kept);
+    expect(readSheet({ ...kept, columns: { shape: 4, mapping: { url: "1" } } })).toEqual({ ...kept, columns: null });
+    expect(readSheet({ ...kept, type: "fax" })).toBeNull();
+    expect(readSheet(undefined)).toBeNull();
   });
   it("stops at a sensible number", () => {
     expect(make("url", Array.from({ length: mostRows + 50 }, (_, at) => `example.com/${at}`).join("\n")).rows).toHaveLength(mostRows);

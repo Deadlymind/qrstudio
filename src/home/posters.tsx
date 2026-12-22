@@ -5,6 +5,7 @@ import { DEFAULT_DESIGN, solid, type QRDesign } from "@/qr/design";
 import { encode } from "@/qr/encode";
 import { samples, type Sample } from "@/qr/samples";
 import { buildScene } from "@/qr/scene";
+import { StripButtons } from "./strip-buttons";
 import { UseSample } from "./use-sample";
 import "./posters.css";
 
@@ -21,9 +22,10 @@ export function Posters() {
       <header>
         <h2 id="types-title">Ten things a code can do</h2>
         <p>Seen on the walls of one small town. Point your phone at any of them, or take one as a start for your own.</p>
+        <StripButtons strip="posters" />
       </header>
       {/* Scrolls sideways, so it has to be reachable by keyboard. */}
-      <ul tabIndex={0} aria-label="Ten posters with codes">
+      <ul id="posters" tabIndex={0} aria-label="Ten posters with codes">
         {samples.map((sample) => (
           <Bill key={sample.type} sample={sample} />
         ))}

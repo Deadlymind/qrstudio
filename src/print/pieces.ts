@@ -1,5 +1,5 @@
 import { contrast } from "@/qr/colour";
-import { ink, type QRDesign } from "@/qr/design";
+import type { QRDesign } from "@/qr/design";
 import { box, circle, place, type Outline } from "@/qr/outline";
 import type { Scene } from "@/qr/scene";
 import { fitText } from "./fit";
@@ -7,7 +7,8 @@ import type { Item, Page } from "./page";
 
 /** Posters, table tents and sticker sheets, laid out in millimetres. */
 
-export const yellow = "#ffd22e";
+const yellow = "#ffd22e";
+const ink = "#16130b";
 
 export type Paper = "A3" | "A4" | "A5" | "Letter";
 export const papers: Record<Paper, { width: number; height: number }> = {
@@ -211,7 +212,7 @@ function tent(piece: Piece, scene: Scene, design: QRDesign, words: Words, set: S
 }
 
 export type Sticker = { scene: Scene; words: string };
-export type SheetPlan = { columns: number; rows: number; perPage: number; wide: number; high: number; left: number; top: number; code: number };
+type SheetPlan = { columns: number; rows: number; perPage: number; wide: number; high: number; left: number; top: number; code: number };
 
 /** How many stickers a sheet takes, and where the first one goes. */
 export function planSheet(piece: Piece, scene: Scene): SheetPlan {

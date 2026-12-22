@@ -1,5 +1,4 @@
 "use client";
-import { t } from "@/i18n";
 import { measure, useUnits, width } from "@/studio/units";
 import { useLocale } from "@/use-locale";
 
@@ -16,10 +15,17 @@ export function Sizes({ rows, distances }: { rows: readonly SizeRow[]; distances
         <caption>The smallest width at which these codes read, in black on white with medium error correction and the empty border included.</caption>
         <thead>
           <tr>
-            <th scope="col">What it holds</th>
+            <th scope="col" rowSpan={2}>
+              What it holds
+            </th>
+            <th scope="colgroup" colSpan={distances.length}>
+              Read from
+            </th>
+          </tr>
+          <tr>
             {distances.map((metres) => (
               <th key={metres} scope="col" data-user-content="">
-                {t("From {distance}", { distance: far(metres) })}
+                {far(metres)}
               </th>
             ))}
           </tr>

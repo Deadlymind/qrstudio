@@ -27,7 +27,7 @@ function useLast(shown: Shown): Shown {
 }
 
 /** Three corner marks and nothing between them. */
-export function EmptyCode({ children }: { children: ReactNode }) {
+function EmptyCode({ children }: { children: ReactNode }) {
   const size = 29;
   return (
     <div className="empty-code">
@@ -39,14 +39,17 @@ export function EmptyCode({ children }: { children: ReactNode }) {
   );
 }
 
+/** What stands in the place of a code that cannot be made, with the reason. */
+export function NoCode() {
+  const { shown } = useDesk();
+  return <EmptyCode>{shown.state === "too-long" ? "This is more than one QR code can hold. Shorten it, or lower the error correction." : "One of the fields needs a look before this becomes a code."}</EmptyCode>;
+}
+
 function Artefact() {
   useLocale();
   const { shown, name, doc } = useDesk();
   const last = useLast(shown);
-  if (shown.state === "too-long") {
-    return <EmptyCode>This is more than one QR code can hold. Shorten it, or lower the error correction.</EmptyCode>;
-  }
-  if (shown.state === "invalid" || !last.code || !last.scene) return <EmptyCode>One of the fields needs a look before this becomes a code.</EmptyCode>;
+  if (shown.state === "too-long" || shown.state === "invalid" || !last.code || !last.scene) return <NoCode />;
   return (
     <>
       <CodePicture code={last.code} scene={last.scene} label={t("QR code for {name}", { name })} />

@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { fullHex, isHex } from "@/qr/colour";
 import "./controls.css";
 
@@ -80,7 +80,7 @@ export function NumberField({
       max={max}
       step={step}
       value={shown}
-      style={{ inlineSize: `${Math.max(2, shown.length) + 1.1}ch` }}
+      style={{ "--digits": shown.length } as CSSProperties}
       onChange={(event) => {
         const text = event.currentTarget.value;
         setTyped(text);
@@ -148,13 +148,15 @@ export function Tick({ label, checked, onChange, note }: { label: string; checke
 }
 
 /** The browser's colour picker, and the same colour to type or paste. */
-export function ColourField({ label, value, onChange }: { label: string; value: string; onChange: (colour: string) => void }) {
+export function ColourField({ label, quiet = false, value, onChange }: { label: string; /** Hides the label from the eye when what stands beside it says the same. */ quiet?: boolean; value: string; onChange: (colour: string) => void }) {
   const id = useId();
   const [typed, setTyped] = useState<string | null>(null);
   const wrong = typed !== null && typed.trim() !== "" && !isHex(typed);
   return (
     <div className="colour">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={quiet ? "unseen" : undefined}>
+        {label}
+      </label>
       <span className="colour-row">
         <input type="color" aria-labelledby={`${id}-pick`} value={fullHex(value)} onChange={(event) => onChange(event.currentTarget.value)} />
         <span className="unseen" id={`${id}-pick`}>

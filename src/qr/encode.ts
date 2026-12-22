@@ -10,8 +10,8 @@
 export type Level = "L" | "M" | "Q" | "H";
 export const levels: readonly Level[] = ["L", "M", "Q", "H"];
 
-export type Mode = "numeric" | "alphanumeric" | "byte";
-export type Run = { mode: Mode; bytes: Uint8Array };
+type Mode = "numeric" | "alphanumeric" | "byte";
+type Run = { mode: Mode; bytes: Uint8Array };
 
 /** What a module is for. */
 export const role = { data: 0, finder: 1, separator: 2, timing: 3, alignment: 4, format: 5 } as const;

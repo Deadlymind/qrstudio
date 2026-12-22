@@ -25,6 +25,8 @@
   --hair: #dcd6c6;
   --wash: #fff5cf;
   --field: var(--white);
+  /* The wall in the street, and behind sheets that are going to be printed */
+  --wall: #2f2917;
 
   /* Whatever is chosen, and the main button */
   --fill: var(--ink);
@@ -64,6 +66,26 @@
   --k-line: #6a5f39;
 
   color-scheme: dark;
+}
+
+/*
+  Rubik has the whole Arabic alphabet, so Arabic is set in it. For Urdu, Hindi and
+  Bengali it brings the figures and the Latin letters. It lacks the double accents of
+  Vietnamese; a face that has them all looks better than two within one word.
+*/
+html[lang="ar"] {
+  --font: var(--font-rubik), "Loadout Script", system-ui, sans-serif;
+}
+html:is([lang="ur"], [lang="hi"], [lang="bn"]) {
+  --font: "Loadout Script", var(--font-rubik), system-ui, sans-serif;
+}
+html[lang="vi"] {
+  --font: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+/* Three times the language, to be heard above language.css. */
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])[lang][lang][lang]
+  :is(body, h1, h2, h3, h4, p, a, button, summary, select, input, textarea, label, dt, dd, th, td) {
+  font-family: var(--font);
 }
 
 @layer reset {

@@ -8,7 +8,7 @@ import { CONTENT_TYPE_MAP, CONTENT_TYPES, type ContentType, type FieldDef } from
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
 
-export const kindIcons: Record<ContentType, LucideIcon> = {
+const kindIcons: Record<ContentType, LucideIcon> = {
   url: Globe,
   text: Text,
   wifi: Wifi,

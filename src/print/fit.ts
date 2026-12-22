@@ -47,7 +47,7 @@ function balance(pieces: readonly string[], count: number, widthOf: (line: strin
   return { lines: out, width: best[count][total].width };
 }
 
-export type Fitted = { lines: string[]; /** Font size in the units of the box. */ size: number };
+type Fitted = { lines: string[]; /** Font size in the units of the box. */ size: number };
 
 /**
  * `widthOf` gives the width of a line at a font size of 1. Line breaks the writer made

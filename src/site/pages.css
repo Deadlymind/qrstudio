@@ -67,7 +67,6 @@ html[dir="rtl"] .answer li {
 }
 .sizes table {
   width: 100%;
-  min-width: 440px;
   font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
@@ -84,19 +83,38 @@ html[dir="rtl"] .answer li {
   line-height: 1.3;
   text-align: end;
 }
-.sizes :is(th, td):first-child {
+.sizes :is(tbody th, [rowspan]) {
   padding-inline-start: 0;
   text-align: start;
 }
 .sizes thead th {
   border-top: 0;
-  border-bottom: 5px solid var(--rule);
   font-weight: 800;
+  vertical-align: bottom;
+}
+.sizes thead tr:last-child th,
+.sizes thead [rowspan] {
+  border-bottom: 5px solid var(--rule);
   white-space: nowrap;
+}
+.sizes thead [colspan] {
+  padding-bottom: 0;
+  text-align: start;
 }
 .sizes td {
   font-weight: 800;
   white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .sizes table {
+    font-size: 15px;
+  }
+  .sizes :is(td, thead th:not([rowspan])) {
+    padding-inline: 5px 0;
+  }
+  .sizes thead [rowspan] {
+    white-space: normal;
+  }
 }
 
 /* A page that is not there */

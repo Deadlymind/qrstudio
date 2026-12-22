@@ -63,7 +63,7 @@ export function newCanvas(width: number, height: number): { canvas: HTMLCanvasEl
 
 const images = new Map<string, Promise<HTMLImageElement>>();
 
-export function loadImage(address: string): Promise<HTMLImageElement> {
+function loadImage(address: string): Promise<HTMLImageElement> {
   const image = new Image();
   image.decoding = "async";
   image.src = address;
@@ -105,12 +105,12 @@ export function logoPicture(source: string, most = 96): Promise<Picture> {
 
 /* -------------------------------- files --------------------------------- */
 
-export type PictureFormat = "png" | "jpeg" | "webp";
+type PictureFormat = "png" | "jpeg" | "webp";
 export const mimeOf = { png: "image/png", jpeg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml", pdf: "application/pdf", zip: "application/zip" } as const;
 
 export class FormatError extends Error {}
 
-export async function toBlob(canvas: HTMLCanvasElement, format: PictureFormat): Promise<Blob> {
+async function toBlob(canvas: HTMLCanvasElement, format: PictureFormat): Promise<Blob> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mimeOf[format], 0.95));
   if (!blob) throw new Error("The picture is too large for this browser.");
   // Browsers that cannot write a format silently make a PNG instead.

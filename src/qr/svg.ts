@@ -47,7 +47,7 @@ export function pathData(outline: Outline): string {
 const escape = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
 
 /** The gradient a fill needs, or nothing for a plain colour. */
-export function gradientMarkup(fill: Fill, size: number, id: string): string {
+function gradientMarkup(fill: Fill, size: number, id: string): string {
   if (fill.mode === "solid") return "";
   const stops = `<stop stop-color="${fill.color}"/><stop offset="1" stop-color="${fill.color2}"/>`;
   const units = `id="${id}" gradientUnits="userSpaceOnUse"`;

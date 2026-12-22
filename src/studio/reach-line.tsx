@@ -1,5 +1,4 @@
 "use client";
-import { Check } from "lucide-react";
 import { t } from "@/i18n";
 import { NumberField } from "@/parts/controls";
 import { weave } from "@/parts/rich";
@@ -10,16 +9,16 @@ import { widths } from "./state";
 import { distance as distances, setUnits, useUnits, width as printed } from "./units";
 
 /** How far away the code reads at its printed width, in metres; null when it does not read at all. */
-export function useDistance(): { metres: number | null; setMetres: (metres: number) => void } {
+export function useDistance(): { metres: number | null; setMetres: (metres: number, step?: string) => void } {
   const { doc, edit, reach } = useDesk();
   const { pixels, modules } = reach;
   return {
     metres: pixels === null ? null : honest(distanceFor(doc.width / 1000, modules, pixels)),
-    setMetres: (metres) => {
+    setMetres: (metres, step = "distance") => {
       if (pixels === null) return;
       // Rounded up to whole millimetres, so that the code never comes out too small.
       const width = Math.ceil(widthFor(metres, modules, pixels) * 1000);
-      edit((now) => ({ ...now, width: Math.min(widths.max, Math.max(widths.min, width)) }), "width");
+      edit((now) => ({ ...now, width: Math.min(widths.max, Math.max(widths.min, width)) }), step);
     },
   };
 }
@@ -43,7 +42,6 @@ export function ReachLine() {
   const nearest = distanceFor(widths.min / 1000, reach.modules, reach.pixels);
   return (
     <div className="reach" aria-busy={busy}>
-      <Check className="reach-sign" size={22} strokeWidth={4} aria-hidden />
       <p data-user-content="">
         {weave(t("Reads from about {distance} when printed {width} wide."), {
           distance: (
