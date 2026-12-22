@@ -26,6 +26,31 @@ export function message(text: string, values?: Values) {
   return <Message text={text} values={values} />;
 }
 
+// Keep the complete sentence in the dictionary so word order and spacing
+// around the emphasized words follow the selected language.
+export function EmphasizedMessage({
+  text,
+  phrase,
+  gradient = false,
+}: {
+  text: string;
+  phrase: string;
+  gradient?: boolean;
+}) {
+  useLocale();
+  const sentence = t(text);
+  const focus = t(phrase);
+  const offset = sentence.indexOf(focus);
+  if (offset < 0) return <span translate="no">{sentence}</span>;
+  return (
+    <span translate="no">
+      {sentence.slice(0, offset)}
+      {gradient ? <span className="text-gradient-brand">{focus}</span> : <strong>{focus}</strong>}
+      {sentence.slice(offset + focus.length)}
+    </span>
+  );
+}
+
 // A design name can be a user's message, SSID or address. Translate only
 // the surrounding words and keep the name isolated in mixed-direction text.
 export function NamedMessage({ text, name }: { text: string; name: string }) {

@@ -75,7 +75,7 @@ export function ColorField({
           <input
             type="color"
             translate="no"
-            aria-label={t(`${label} colour picker`)}
+            aria-label={t(/color$/i.test(label) ? `${label} picker` : `${label} color picker`)}
             value={HEX_RE.test(value) ? value : "#000000"}
             onChange={(e) => {
               setDraft(null);

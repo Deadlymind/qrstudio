@@ -5,7 +5,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Do the QR codes expire?",
-    a: "No. QRStudio creates static QR codes: your link, Wi-Fi details or contact card is encoded directly into the pattern. There is no redirect server in between, so the code keeps working forever, even if QRStudio disappeared.",
+    a: "No. QRStudio stores your link, Wi-Fi details or contact information directly in the QR code. The code stays readable even if QRStudio goes offline. If it links to a website, the page still needs to be available at that address.",
   },
   {
     q: "Is my data private?",
@@ -13,7 +13,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can I add my logo to a QR code?",
-    a: "Yes. Open the Logo tab and upload a PNG, JPG, SVG or WebP. QRStudio raises error correction to High automatically and warns you if the logo is too large to scan reliably.",
+    a: "Yes. Open the Logo tab and choose a PNG, JPG, WebP, GIF or SVG file. QRStudio raises the error correction level when space permits and warns you if the logo could make scanning difficult.",
   },
   {
     q: "Which file format should I download?",

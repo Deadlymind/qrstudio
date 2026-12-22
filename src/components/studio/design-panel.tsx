@@ -38,7 +38,8 @@ const QUICK_PALETTES: { fg: string; bg: string; name: string }[] = [
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp", "image/svg+xml", "image/gif"];
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 
-const moduleCount = (value: number) => plural(value, "{count} module", "{count} modules");
+const moduleCount = (value: number, lang: string) =>
+  plural(value, "{count} module", "{count} modules").replace(String(value), value.toLocaleString(lang));
 
 export function DesignPanel({
   design,
@@ -311,7 +312,7 @@ function LogoUploader({
       if ((design.errorCorrection === "L" || design.errorCorrection === "M") && raised) {
         patch.errorCorrection = raised;
         toast.success(message("Logo added"), {
-          description: message(`Error correction raised to ${raised === "H" ? "High" : "Quartile"} so the code stays scannable.`),
+          description: message(`Error correction was raised to ${raised} to keep the code readable.`),
         });
       } else {
         toast.success(message("Logo added"));

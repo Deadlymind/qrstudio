@@ -106,7 +106,7 @@ export function analyzeDesign(d: QRDesign, matrix: MatrixInfo | null): ScanIssue
       title: "Light code on dark background",
       detail: "Inverted QR codes work on modern iOS and Android cameras, but some older or third-party scanners can't read them.",
       fix: {
-        label: "Swap colours",
+        label: "Swap colors",
         patch: {
           dotsFill: { ...d.dotsFill, mode: "solid", color: d.background.color },
           cornersMatchDots: true,
@@ -125,17 +125,17 @@ export function analyzeDesign(d: QRDesign, matrix: MatrixInfo | null): ScanIssue
       issues.push({
         id: "logo-ecc",
         severity: "warning",
-        title: "Use High error correction with a logo",
+        title: "Use error correction level H with a logo",
         detail: "At {level} the logo is drawn small (max ~{percent}% of the code) and leaves little spare redundancy. High allows a bigger logo and survives smudges and glare.",
         values: { level: d.errorCorrection, percent: Math.round(d.logoSize * recovery * 100) },
-        fix: { label: "Use High", patch: { errorCorrection: "H" } },
+        fix: { label: "Use level H", patch: { errorCorrection: "H" } },
       });
     }
     if (d.logoSize > 0.4) {
       issues.push({
         id: "logo-large",
         severity: "warning",
-        title: "Logo uses most of the safety margin",
+        title: "A large logo can make scanning harder",
         detail: "The logo uses {percent}% of the code's error-correction budget, so scratches, creases or glare could make it unreadable. 40% or less is safer for print.",
         values: { percent: Math.round(d.logoSize * 100) },
         fix: { label: "Set to 35%", patch: { logoSize: 0.35 } },
@@ -171,7 +171,7 @@ export function analyzeDesign(d: QRDesign, matrix: MatrixInfo | null): ScanIssue
         id: "dense",
         severity: "warning",
         title: "Dense code",
-        detail: "This content needs a {modules}×{modules} grid. Shorten the content, lower error correction, or print it larger (3 cm+ wide).",
+        detail: "This content needs {modules}×{modules} modules. Shorten the content, lower error correction, or print the code at least 3 cm wide.",
         values: { modules: matrix.moduleCount },
       });
     }

@@ -12,6 +12,7 @@ import {
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 import { Studio } from "@/components/studio/studio";
+import { EmphasizedMessage } from "@/components/studio/messages";
 import { CONTENT_ICONS } from "@/lib/qr/icons";
 import { CONTENT_TYPES } from "@/lib/qr/content";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
@@ -46,7 +47,7 @@ const FEATURES = [
   {
     icon: InfinityIcon,
     title: "Never expires",
-    body: "Static codes encode your content directly. No redirects, no subscriptions, no dead links.",
+    body: "Your content is stored directly in the QR code. No redirect service or subscription is required.",
   },
   {
     icon: Fingerprint,
@@ -123,7 +124,11 @@ export default function Home() {
               Free forever · No sign-up · Codes never expire
             </p>
             <h1 className="mx-auto max-w-4xl text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
-              The QR code studio for <span className="text-gradient-brand">beautiful, scannable</span> codes
+              <EmphasizedMessage
+                text="The QR code studio for beautiful, scannable codes"
+                phrase="beautiful, scannable"
+                gradient
+              />
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-base text-pretty text-muted-foreground sm:text-lg">
               Generate QR codes for links, Wi-Fi, contacts, events and more. Style them with your colors and logo,

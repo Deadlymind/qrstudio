@@ -12,7 +12,8 @@
     "seo": "node scripts/write-seo-files.mjs",
     "predev": "node scripts/write-seo-files.mjs",
     "prebuild": "node scripts/write-seo-files.mjs",
-    "build:static": "node scripts/write-seo-files.mjs && cross-env STATIC_EXPORT=1 next build && node scripts/fix-export.mjs"
+    "build:static": "node scripts/write-seo-files.mjs && cross-env STATIC_EXPORT=1 next build && node scripts/fix-export.mjs && node scripts/social.mjs",
+    "postbuild": "node scripts/social.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

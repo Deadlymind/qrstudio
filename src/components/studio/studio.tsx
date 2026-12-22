@@ -43,6 +43,20 @@ import { PreviewPanel } from "./preview-panel";
 import { SavedDesigns, slug } from "./saved-designs";
 import { errorMessage, message, NamedMessage } from "./messages";
 
+// Use complete, field-specific instructions rather than interpolating a tab name.
+const emptyHints: Record<ContentType, string> = {
+  url: "Enter the website address",
+  text: "Enter the text you want to share",
+  wifi: "Enter the Wi-Fi network name",
+  email: "Enter the recipient’s email address",
+  phone: "Enter the number to call",
+  sms: "Enter the recipient’s mobile number",
+  whatsapp: "Enter the WhatsApp number with its country code",
+  vcard: "Enter a name or company",
+  geo: "Enter the latitude and longitude",
+  event: "Enter the event title and dates",
+};
+
 interface Editing {
   id: string;
   name: string;
@@ -98,7 +112,7 @@ export function Studio() {
         severity: "error",
         title: "Too much content",
         detail: "This doesn't fit in a QR code at the current error-correction level. Shorten it or lower the level.",
-        fix: design.errorCorrection !== "L" ? { label: "Use Low", patch: { errorCorrection: "L" } } : undefined,
+        fix: design.errorCorrection !== "L" ? { label: "Use level L", patch: { errorCorrection: "L" } } : undefined,
       });
     }
     return list;
@@ -109,7 +123,7 @@ export function Studio() {
     : Object.keys(encoded.errors).length
       ? (Object.values(encoded.errors)[0] ?? "Fix the highlighted fields")
       : encoded.empty
-        ? `Fill in the ${CONTENT_TYPE_MAP[contentType].label.toLowerCase()} details`
+        ? emptyHints[contentType]
         : null;
 
   const previewPayload = payload ?? lastPayload;

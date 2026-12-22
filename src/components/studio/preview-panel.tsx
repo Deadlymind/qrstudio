@@ -61,6 +61,7 @@ export function PreviewPanel({
   const lang = useLocale();
   const { url, error } = image;
   const [format, setFormat] = useState<ExportFormat>("png");
+  const formatLabel = FORMATS.find((item) => item.value === format)?.label ?? format;
   const [sizeDraft, setSizeDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState<"download" | "copy" | null>(null);
   const ready = Boolean(payload && matrix);
@@ -95,7 +96,7 @@ export function PreviewPanel({
         blob,
         format === "svg" ? `${fileBase}.svg` : `${fileBase}-${design.size}px.${format === "jpeg" ? "jpg" : format}`,
       );
-      toast.success(message("Downloaded {format}", { format: format.toUpperCase() }), {
+      toast.success(message("Downloaded {format}", { format: formatLabel }), {
         description:
           format === "svg" ? message("Vector file — scales to any size.") : message("{size} × {size} px", { size: design.size }),
       });
@@ -263,7 +264,7 @@ export function PreviewPanel({
 
         <Button size="lg" className="h-auto min-h-11 w-full py-1 text-sm" onClick={handleDownload} disabled={!ready || busy !== null}>
           {busy === "download" ? <Loader2 className="animate-spin" /> : <Download />}
-          <span translate="no">{t("Download {format}", { format: format.toUpperCase() })}</span>
+          <span translate="no">{t("Download {format}", { format: formatLabel })}</span>
         </Button>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" className="h-auto min-h-9 py-1" onClick={handleCopy} disabled={!ready || busy !== null}>

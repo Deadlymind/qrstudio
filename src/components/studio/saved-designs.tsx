@@ -5,7 +5,7 @@ import { Copy, Download, FolderOpen, MoreHorizontal, Pencil, Trash2 } from "luci
 import { toast } from "sonner";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
-import { errorMessage, message, NamedMessage } from "./messages";
+import { EmphasizedMessage, errorMessage, message, NamedMessage } from "./messages";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -96,7 +96,10 @@ export function SavedDesigns({
           <FolderOpen className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium">No saved designs yet</p>
           <p className="max-w-sm text-xs text-muted-foreground">
-            Press <strong>Save design</strong> under the preview to keep a design here for later.
+            <EmphasizedMessage
+              text="Press Save design under the preview to keep a design here for later."
+              phrase="Save design"
+            />
           </p>
         </div>
       ) : (

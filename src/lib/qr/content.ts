@@ -341,7 +341,7 @@ export function encodeContent(type: ContentType, v: ContentValues): EncodeResult
     // The password of an open network is neither shown nor used, so its length must not block the code.
     if (type === "wifi" && f.key === "password" && v.security === "nopass") continue;
     if (f.maxLength && (v[f.key] ?? "").length > f.maxLength) {
-      errors[f.key] = `Keep this under ${f.maxLength} characters.`;
+      errors[f.key] = `Use at most ${f.maxLength} characters.`;
     }
   }
 
