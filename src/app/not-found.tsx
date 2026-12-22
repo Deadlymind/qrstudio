@@ -1,44 +1,20 @@
-import type { Metadata } from "next";
+import { LanguageMenu } from "./language";
 import Link from "next/link";
-import { SceneArt } from "@/draw/scene-art";
-import { Fitted } from "@/parts/fitted";
-import { encode } from "@/qr/encode";
-import { buildScene } from "@/qr/scene";
-import { holed } from "@/site/broken";
-import { Footer } from "@/site/footer";
-import { Header } from "@/site/header";
-import { SITE_URL } from "@/site/site";
-import "@/site/pages.css";
-
-export const metadata: Metadata = {
-  title: "Page not found",
+export const metadata = {
+  title: { absolute: "Page not found · QRStudio" },
   robots: { index: false },
 };
-
-const code = encode(SITE_URL, holed.errorCorrection);
-const scene = code && buildScene(code, holed);
-
 export default function NotFound() {
   return (
-    <>
-      <Header />
-      <main id="main" className="lost">
-        <div>
-          <h1>
-            <Fitted words="Page not found">Page not found</Fitted>
-          </h1>
-          <p>There is a hole here. The code has one too, and still works: scan it and it takes you to the start page.</p>
-          <Link className="btn" href="/">
-            Go to the start page
-          </Link>
-        </div>
-        {scene ? (
-          <svg viewBox={`0 0 ${scene.size} ${scene.size}`} role="img" aria-label="QR code with a hole in the middle">
-            <SceneArt scene={scene} id="lost" />
-          </svg>
-        ) : null}
-      </main>
-      <Footer />
-    </>
+    <main className="mx-auto flex min-h-[75vh] max-w-xl flex-col items-center justify-center gap-5 px-5 py-20 text-center">
+      <strong className="text-sm tracking-widest">404 · QRStudio</strong>
+      <h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>
+      <Link href="/" className="underline underline-offset-4">
+        Home
+      </Link>
+      <div className="ld-missing">
+        <LanguageMenu />
+      </div>
+    </main>
   );
 }
