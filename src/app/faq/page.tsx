@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { encodeContent } from "@/qr/content";
 import { DEFAULT_DESIGN } from "@/qr/design";
-import { fewestPixels, finish, widthFor } from "@/qr/reach";
+import { widthFor } from "@/qr/distance";
+import { fewestPixels } from "@/qr/reach";
 import { sampleOf } from "@/qr/samples";
 import { subjectOf } from "@/qr/subject";
 import { Footer } from "@/site/footer";
 import { Header } from "@/site/header";
+import { finish } from "@/work/steps";
 import "@/site/pages.css";
 import { questions } from "./questions";
 import { Sizes, type SizeRow } from "./sizes";

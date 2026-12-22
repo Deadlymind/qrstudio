@@ -4,7 +4,7 @@ import { applyTemplate, DEFAULT_DESIGN, TEMPLATES } from "@/qr/design";
 import { encode } from "@/qr/encode";
 import { box } from "@/qr/outline";
 import { buildScene } from "@/qr/scene";
-import { letterOf, parseTable, readTable, separatorOf } from "./csv";
+import { letterOf, parseTable, readTable, separatorOf, textOf } from "./csv";
 import { pagesToPdf } from "./pdf";
 import { crc32, namer, zip } from "./zip";
 
@@ -15,6 +15,13 @@ describe("tables", () => {
       ["Oak, old", 'say "hi"'],
       ["Beech", "two\nlines"],
     ]);
+  });
+  it("come in whatever way a spreadsheet writes letters", () => {
+    const file = (...bytes: number[]) => new Uint8Array(bytes).buffer;
+    expect(textOf(new Uint8Array(new TextEncoder().encode("Café;木")).buffer)).toBe("Café;木");
+    expect(textOf(file(0x43, 0x61, 0x66, 0xe9))).toBe("Café");
+    expect(textOf(file(0xff, 0xfe, 0x28, 0x67))).toBe("木");
+    expect(textOf(file(0xfe, 0xff, 0x67, 0x28))).toBe("木");
   });
   it("find out what stands between the columns", () => {
     expect([separatorOf("a;b;c\n1,5;2;3\n"), separatorOf("a\tb\n1\t2"), separatorOf("one\ntwo"), separatorOf('"a;b",c\n"d;e",f')]).toEqual([";", "\t", ",", ","]);

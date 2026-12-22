@@ -44,7 +44,7 @@
   border: 2px solid var(--rule);
   font-weight: 600;
 }
-.choices-cells .choice:hover {
+.choices-cells .choice:hover:not(:has(:checked)) {
   background: var(--wash);
 }
 .choices .choice:has(:checked) {
@@ -67,7 +67,7 @@
   font-size: 18px;
   font-weight: 600;
 }
-.choices-kinds .choice:hover {
+.choices-kinds .choice:hover:not(:has(:checked)) {
   background: var(--wash);
 }
 .choices-kinds .choice:has(:checked) {
@@ -77,9 +77,14 @@
   flex: none;
 }
 
+/* As many as fit without breaking a word (--tile), but never more than --most in a row. */
+.choices-tiles {
+  --tile: 62px;
+  --most: 6;
+}
 .choices-tiles .choices-row {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(var(--tile), (100% - (var(--most) - 1) * 4px) / var(--most) - 0.1px), 1fr));
   gap: 4px;
 }
 .choices-tiles .choice {
@@ -87,12 +92,12 @@
   flex-direction: column;
   align-items: center;
   gap: 7px;
-  padding: 9px 2px 8px;
+  padding: 9px 0 8px;
   font-size: 13px;
   font-weight: 500;
   text-align: center;
 }
-.choices-tiles .choice:hover {
+.choices-tiles .choice:hover:not(:has(:checked)) {
   background: var(--wash);
 }
 .choices-tiles .choice svg {
@@ -100,22 +105,36 @@
   height: 50px;
 }
 /* Languages with long words get fewer and wider tiles, and so do phones. */
-html:not(:is([lang="en"], [lang="ja"], [lang="ko"], [lang="zh"], [lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="vi"])) .choices-tiles .choices-row {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+html:not(:is([lang="en"], [lang="ja"], [lang="ko"], [lang="zh"], [lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="vi"])) .choices-tiles {
+  --tile: 100px;
+  --most: 4;
+}
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .choices-tiles {
+  --tile: 80px;
+}
+html:is([lang="de"], [lang="ru"], [lang="uk"]) .choices-tiles {
+  --tile: 116px;
 }
 @media (max-width: 480px) {
-  .choices-tiles .choices-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .choices-tiles {
+    --most: 4;
   }
 }
 
 .choices-swatches .choices-row {
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 46px));
+  gap: 6px;
 }
 .choices-swatches .choice {
-  width: 44px;
-  height: 44px;
+  aspect-ratio: 1;
   border: 2px solid var(--rule);
+}
+@media (max-width: 480px) {
+  .choices-swatches .choices-row {
+    grid-template-columns: repeat(5, 48px);
+    gap: 10px;
+  }
 }
 .choices-swatches .choice svg {
   width: 100%;
@@ -123,7 +142,7 @@ html:not(:is([lang="en"], [lang="ja"], [lang="ko"], [lang="zh"], [lang="ar"], [l
 }
 .choices-swatches .choice:has(:checked) {
   outline: 4px solid var(--fill);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 /* Written fields */
@@ -211,7 +230,7 @@ td .error {
   font-size: 15px;
   line-height: 1.4;
 }
-.choices + .note {
+:not(.group) > .choices + .note {
   margin-top: 12px;
 }
 .lead {

@@ -1,6 +1,7 @@
 "use client";
 import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { FormatError, imageOf, logoPicture, makeLogo, mimeOf, scenePicture, sceneSvgFile, sizesOf } from "@/draw/canvas";
+import { textOf } from "@/files/csv";
 import { namer } from "@/files/zip";
 import { t } from "@/i18n";
 import { copy, save, toast, useDraft, useHistory, useIntake } from "@/kit";
@@ -160,7 +161,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     const [file] = files;
     if (isTable(file)) {
       if (file.size > 5e6) return void toast.error(t("That table is larger than {size} MB.", { size: 5 }));
-      setTable({ name: file.name, text: await file.text(), at: Date.now() });
+      setTable({ name: file.name, text: textOf(await file.arrayBuffer()), at: Date.now() });
       setMode("many");
       return;
     }

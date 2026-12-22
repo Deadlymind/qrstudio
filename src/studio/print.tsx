@@ -1,5 +1,5 @@
 "use client";
-import { Download, FileCode } from "lucide-react";
+import { Download } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { logoPicture, mimeOf } from "@/draw/canvas";
 import { namer } from "@/files/zip";
@@ -10,7 +10,7 @@ import { prepareLetters, setLetters } from "@/print/letters";
 import { pageMarkup, pageToSvg, type Page } from "@/print/page";
 import { layOut, papers, planSheet, printedWidth, type Look, type Paper, type Piece, type PieceKind, type StickerShape, type Words } from "@/print/pieces";
 import type { ContentType, ContentValues } from "@/qr/content";
-import { distanceFor, honest } from "@/qr/reach";
+import { distanceFor, honest } from "@/qr/distance";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
 import { NoCode } from "./stage";
@@ -43,17 +43,24 @@ const spoken = (type: ContentType, values: ContentValues): string => {
   return type === "event" ? values.title : "";
 };
 
-function wordsFor({ type, contents, piece }: Pick<Doc, "type" | "contents" | "piece">, address: string): Words {
+/** Nobody types more than this from a wall, and it would be too small to read. */
+const longest = 80;
+
+function wordsFor({ type, contents, piece }: Pick<Doc, "type" | "contents" | "piece">, address: string): Words & { /** Whether the content was too long to be printed in letters. */ cut: boolean } {
   const [headline, line] = suggestions[type];
+  const said = spoken(type, contents[type]) || (type === "url" ? address : "");
+  const cut = said.length > longest;
   return {
     headline: (piece.headline ?? t(headline)).trim(),
     line: (piece.line ?? t(line)).trim(),
-    address: piece.address ? spoken(type, contents[type]) || (type === "url" ? address : "") : "",
+    address: piece.address && !cut ? said : "",
     rtl: rtl(),
+    cut,
   };
 }
 
-type Print = { pages: Page[] | null; words: Words; title: string };
+/** `pages` is null while they are made, and empty when this browser cannot make them. */
+type Print = { pages: Page[] | null; words: ReturnType<typeof wordsFor>; title: string };
 
 /** The finished sheets, made again shortly after anything changes. */
 export function usePrint(on: boolean): Print {
@@ -70,9 +77,13 @@ export function usePrint(on: boolean): Print {
     let active = true;
     const set = JSON.parse(said) as Words;
     const timer = setTimeout(() => {
-      void prepareLetters([set.headline, set.line, set.address]).then(() => {
-        if (active) setPages(layOut(piece, scene, design, set, setLetters));
-      });
+      prepareLetters([set.headline, set.line, set.address])
+        .then(() => {
+          if (active) setPages(layOut(piece, scene, design, set, setLetters));
+        })
+        .catch(() => {
+          if (active) setPages([]);
+        });
     }, 40);
     return () => {
       active = false;
@@ -87,9 +98,10 @@ export function PagePicture({ print }: { print: Print }) {
   useLocale();
   const { shown } = useDesk();
   const page = print.pages?.[0];
-  const markup = useMemo(() => (page ? { __html: pageMarkup(page, "sheet") } : null), [page]);
+  // On the screen the paper has to be drawn as well.
+  const markup = useMemo(() => (page ? { __html: `<path fill="#fff" d="M0 0h${page.width}v${page.height}H0z"/>${pageMarkup(page, "sheet")}` } : null), [page]);
   if (!shown.scene) return <NoCode />;
-  if (!page || !markup) return <p className="page-wait">Setting the words…</p>;
+  if (!page || !markup) return <p className="page-wait">{print.pages ? "This browser can't draw the sheet." : "Setting the words…"}</p>;
   return <svg className="page" viewBox={`0 0 ${page.width} ${page.height}`} role="img" aria-label={t("The sheet: {words}", { words: [print.words.headline, print.words.line].filter(Boolean).join(". ") })} dangerouslySetInnerHTML={markup} />;
 }
 
@@ -157,7 +169,7 @@ export function PrintPanel({ print }: { print: Print }) {
               <label htmlFor="piece-line">Line below it</label>
               <input id="piece-line" type="text" maxLength={160} dir="auto" value={piece.line ?? t(line)} onChange={(event) => change({ line: event.currentTarget.value }, "line")} />
             </div>
-            <Tick label="Print the content in letters too" checked={piece.address} onChange={(address) => change({ address })} note="For people without a phone at hand." />
+            <Tick label="Print the content in letters too" checked={piece.address} onChange={(address) => change({ address })} note={piece.address && print.words.cut ? "It is too long to be typed by hand, so it is left out." : "For people without a phone at hand."} />
           </>
         )}
         {piece.kind === "poster" ? (
@@ -185,7 +197,7 @@ export function PrintExport({ print, keys = false }: { print: Print; /** Answers
   const metres = reach.pixels === null ? null : honest(distanceFor(wide / 1000, reach.modules, reach.pixels));
   const names: Record<PieceKind, string> = { poster: "poster", tent: "table-tent", stickers: "sticker-sheet" };
   const make = async (format: "pdf" | "svg"): Promise<File> => {
-    if (!pages || missing) throw new Error(missing ?? "");
+    if (!pages?.length || missing) throw new Error(missing ?? "");
     let blob: Blob;
     if (format === "svg") blob = new Blob([pageToSvg(pages[0], title)], { type: mimeOf.svg });
     else {
@@ -211,7 +223,7 @@ export function PrintExport({ print, keys = false }: { print: Print; /** Answers
           ? t("The decoder can't read this design.")
           : t("The code is {width} wide on it and reads from about {distance}.", { width: measure(printed.out(wide, units), printed.unit(units)), distance: measure(honest(distance.out(metres, units)), distance.unit(units)) })}
       </p>
-      <button type="button" className="btn export-main" onClick={() => run("pdf")} aria-disabled={!!missing || !pages} data-user-content="">
+      <button type="button" className="btn export-main" onClick={() => run("pdf")} aria-disabled={!!missing || !pages?.length} data-user-content="">
         <Download size={22} strokeWidth={2.5} aria-hidden />
         {making ? t("Making the file…") : t("Download {format}", { format: "PDF" })}
       </button>
@@ -222,10 +234,9 @@ export function PrintExport({ print, keys = false }: { print: Print; /** Answers
       ) : null}
       <div className="export-more">
         <button type="button" className="btn-text" onClick={() => run("svg")} data-user-content="">
-          <FileCode size={18} aria-hidden />
           {t("Download {format}", { format: "SVG" })}
         </button>
-        <SendMenu className="btn-text" like={{ name: "poster.pdf", type: mimeOf.pdf }} make={async () => [await make("pdf")]} disabled={!!missing || !pages} />
+        <SendMenu className="btn-text" like={{ name: "poster.pdf", type: mimeOf.pdf }} make={async () => [await make("pdf")]} disabled={!!missing || !pages?.length} />
       </div>
     </div>
   );

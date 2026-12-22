@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { adviseOn } from "./advice";
-import { trialIds, usualFor, verdictAt, remediesFor } from "./bench";
+import { finish } from "@/work/steps";
+import { remediesFor, verdictAt } from "./bench";
 import { photograph } from "./camera";
 import { applyTemplate, DEFAULT_DESIGN, solid, TEMPLATES, type QRDesign } from "./design";
-import { distanceFor, fewestPixels, finish, honest, pixelsFor, widthFor } from "./reach";
+import { distanceFor, honest, pixelsFor, widthFor } from "./distance";
+import { fewestPixels } from "./reach";
 import { read } from "./reader";
 import { subjectOf } from "./subject";
+import { trialIds, usualFor } from "./trials";
 
 const link = "https://qrstudio.deadlymind.com";
 const subject = (design: Partial<QRDesign> = {}, content = link) => {

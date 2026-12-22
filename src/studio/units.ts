@@ -26,6 +26,10 @@ export function setUnits(units: Units): void {
   }
   for (const listener of listeners) listener();
 }
+export const swapUnits = (): void => setUnits(now() === "metric" ? "imperial" : "metric");
+/** What it is called to change to the other ones. */
+export const swapTitle = (units: Units): string => (units === "metric" ? "Use inches and feet" : "Use centimetres and metres");
+
 export const useUnits = (): Units =>
   useSyncExternalStore(
     (listener) => {

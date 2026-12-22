@@ -2,6 +2,7 @@ import { contrast } from "@/qr/colour";
 import type { QRDesign } from "@/qr/design";
 import { box, circle, place, type Outline } from "@/qr/outline";
 import type { Scene } from "@/qr/scene";
+import { finish } from "@/work/steps";
 import { fitText } from "./fit";
 import type { Item, Page } from "./page";
 
@@ -57,7 +58,7 @@ export const defaultPiece: Piece = {
 };
 
 /** Letters as outlines: a line of text at a font size of 1, standing on y = 0. */
-export type Letters = { outline: Outline; width: number };
+export type Letters = { readonly outline: Outline; readonly width: number };
 export type Setter = (text: string, weight: 500 | 900) => Letters;
 
 export type Words = { headline: string; line: string; address: string; /** Whether the words run from right to left. */ rtl: boolean };
@@ -239,8 +240,8 @@ export function planSheet(piece: Piece, scene: Scene): SheetPlan {
   };
 }
 
-/** Fills as many sheets as the stickers need; one sticker alone fills a whole sheet. */
-export function stickerPages(piece: Piece, design: QRDesign, stickers: readonly Sticker[], set: Setter, rtl: boolean): Page[] {
+/** Fills as many sheets as the stickers need, one sticker with each step; one sticker alone fills a whole sheet. */
+export function* stickerPages(piece: Piece, design: QRDesign, stickers: readonly Sticker[], set: Setter, rtl: boolean): Generator<void, Page[]> {
   if (!stickers.length) return [];
   const { width, height } = papers[piece.paper];
   const plan = planSheet(piece, stickers[0].scene);
@@ -251,7 +252,7 @@ export function stickerPages(piece: Piece, design: QRDesign, stickers: readonly 
   const bare = new Map<Scene, Scene>();
   for (let start = 0; start < list.length; start += plan.perPage) {
     const items: Item[] = [];
-    list.slice(start, start + plan.perPage).forEach((sticker, at) => {
+    for (const [at, sticker] of list.slice(start, start + plan.perPage).entries()) {
       const column = rtl ? plan.columns - 1 - (at % plan.columns) : at % plan.columns;
       const x = plan.left + column * (plan.wide + piece.gap);
       const y = plan.top + Math.floor(at / plan.columns) * (plan.high + piece.gap);
@@ -270,7 +271,8 @@ export function stickerPages(piece: Piece, design: QRDesign, stickers: readonly 
         write(items, set, sticker.words, area, { weight: 900, colour, lines: 2, most: band * 0.62, rtl, middle: true });
       }
       if (piece.cutLines) items.push({ kind: "outline", outline: rim, colour: "#a39a80", width: 0.2, dash: [1.5, 1.5] });
-    });
+      yield;
+    }
     pages.push({ width, height, items });
   }
   return pages;
@@ -280,7 +282,7 @@ export function stickerPages(piece: Piece, design: QRDesign, stickers: readonly 
 export function layOut(piece: Piece, scene: Scene, design: QRDesign, words: Words, set: Setter): Page[] {
   if (piece.kind === "poster") return [poster(piece, scene, design, words, set)];
   if (piece.kind === "tent") return [tent(piece, scene, design, words, set)];
-  return stickerPages(piece, design, [{ scene, words: words.headline }], set, words.rtl);
+  return finish(stickerPages(piece, design, [{ scene, words: words.headline }], set, words.rtl));
 }
 
 /** How wide the code comes out on paper, in millimetres. */

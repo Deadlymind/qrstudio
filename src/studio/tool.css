@@ -79,6 +79,7 @@
 
 .content,
 .design,
+.logo,
 .details {
   display: grid;
   align-content: start;
@@ -86,8 +87,22 @@
   padding: 30px var(--edge) 36px;
 }
 .design,
+.logo,
 .details {
   border-top: 5px solid var(--rule);
+}
+/* Short words in cells: two by two where one row has no room. */
+.details {
+  container: details / inline-size;
+}
+.details .choices-cells .choices-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container details (min-width: 400px) {
+  .details .choices-cells .choices-row {
+    display: flex;
+  }
 }
 .fields {
   display: grid;
@@ -183,18 +198,16 @@
   .code-mode {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
   }
   .content,
+  .logo,
   .details {
+    grid-column: 1;
     padding-inline-end: 28px;
   }
-  .details {
-    grid-area: 2 / 1;
-    align-self: start;
-  }
   .design {
-    grid-area: 1 / 2 / 3 / 3;
+    grid-area: 1 / 2 / 4 / 3;
     padding-inline-start: 32px;
     border-top: 0;
     border-inline-start: 5px solid var(--rule);
@@ -218,8 +231,11 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
+/* Picture, name, verdict and limit stand in line with those of the neighbours. */
 .trial {
   display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
   align-content: start;
   gap: 3px;
   padding: 8px 8px 12px;
@@ -330,8 +346,9 @@
   align-content: start;
   gap: 20px;
 }
-.print .choices-tiles .choices-row {
-  grid-template-columns: repeat(4, minmax(0, 116px));
+.print .choices-tiles {
+  --most: 4;
+  max-width: 476px;
 }
 .print .field {
   grid-column: auto;
@@ -449,6 +466,7 @@
   }
   .content,
   .design,
+  .logo,
   .details {
     padding-block: 26px 30px;
   }

@@ -98,6 +98,7 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])[lang][lang][lang]
   h1,
   h2,
   h3,
+  h4,
   p,
   ul,
   ol,
@@ -176,6 +177,8 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])[lang][lang][lang]
     font-weight: 900;
     line-height: 0.98;
     letter-spacing: -0.025em;
+    /* The heaviest cut has a very narrow space. */
+    word-spacing: 0.08em;
     text-wrap: balance;
   }
   p,

@@ -105,4 +105,11 @@ const listen = (listener: () => void) => {
 };
 export const useSavedDesigns = (): readonly SavedDesign[] => useSyncExternalStore(listen, savedDesigns, () => none);
 
-export const newId = (): string => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+const newId = (): string => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+
+/** Something to keep: a design of its own, or the next version of one there is. */
+export function versionOf(kept: Pick<SavedDesign, "name" | "contentType" | "content" | "design">, before?: SavedDesign): SavedDesign {
+  const now = Date.now();
+  const { name, contentType, content, design } = kept;
+  return { id: before?.id ?? newId(), name, createdAt: before?.createdAt ?? now, updatedAt: now, contentType, content, design };
+}

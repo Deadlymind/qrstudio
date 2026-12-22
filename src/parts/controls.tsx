@@ -15,6 +15,7 @@ export function Choices<T extends string>({
   options,
   onChange,
   look = "cells",
+  describedBy,
 }: {
   legend: string;
   /** Hides the legend from the eye when a heading says the same. */
@@ -23,10 +24,11 @@ export function Choices<T extends string>({
   options: readonly Option<T>[];
   onChange: (value: T) => void;
   look?: "cells" | "tiles" | "swatches" | "kinds";
+  describedBy?: string;
 }) {
   const name = useId();
   return (
-    <fieldset className={`choices choices-${look}`}>
+    <fieldset className={`choices choices-${look}`} aria-describedby={describedBy}>
       <legend className={quiet ? "unseen" : undefined}>{legend}</legend>
       <div className="choices-row">
         {options.map((option) => (
@@ -44,6 +46,8 @@ export function Choices<T extends string>({
 }
 
 const tidy = (value: number) => String(Math.round(value * 1000) / 1000);
+/** How many figures wide a number is; a point takes less than half of one. */
+const digits = (text: string) => text.length - (/[.,]/.test(text) ? 0.55 : 0);
 
 /** A number that can be typed freely. Half-typed and impossible values wait until the field is left. */
 export function NumberField({
@@ -80,7 +84,7 @@ export function NumberField({
       max={max}
       step={step}
       value={shown}
-      style={{ "--digits": shown.length } as CSSProperties}
+      style={{ "--digits": digits(shown) } as CSSProperties}
       onChange={(event) => {
         const text = event.currentTarget.value;
         setTyped(text);

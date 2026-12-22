@@ -4,12 +4,12 @@ import { SceneArt } from "@/draw/scene-art";
 import { t } from "@/i18n";
 import { NumberField } from "@/parts/controls";
 import { weave } from "@/parts/rich";
-import { distanceFor, honest } from "@/qr/reach";
+import { distanceFor, honest } from "@/qr/distance";
 import { pathData } from "@/qr/svg";
 import { useDesk } from "@/studio/desk";
 import { useDistance } from "@/studio/reach-line";
 import { widths } from "@/studio/state";
-import { distance as distances, measure, setUnits, useUnits, width as printed } from "@/studio/units";
+import { distance as distances, measure, swapTitle, swapUnits, useUnits, width as printed } from "@/studio/units";
 import { useLocale } from "@/use-locale";
 import { goat, parrot, person, phoneAt } from "./sprites";
 import "./street.css";
@@ -56,10 +56,12 @@ export function Street() {
   const small = room.width < 700;
   const ground = room.height - 58;
   const wall = small ? 62 : Math.max(120, room.width * 0.11);
-  const end = room.width - (small ? 58 : 190);
+  const street = room.width - wall - (small ? 10 : 20);
   const most = (ground - 24) / 1.85;
-  const edge = (end - wall) / most;
-  const scale = metres <= edge ? most : (end - wall) / metres;
+  // From the phone in the hand to the back of the person
+  const body = person.width / 10;
+  const edge = street / most - body;
+  const scale = metres <= edge ? most : street / (metres + body);
   const wide = doc.width / 1000;
   const middle = Math.max(1.5, wide / 2 + 0.3);
   const px = (value: number) => Math.round(value * 100) / 100;
@@ -109,8 +111,8 @@ export function Street() {
       </h2>
       <div className="street-words">
         <p>Take the person by the hand and walk. The code grows until a phone can read it from there. All of it is drawn to scale, and the figures are those of the code you have made above.</p>
-        <button type="button" className="btn-text" onClick={() => setUnits(units === "metric" ? "imperial" : "metric")}>
-          {units === "metric" ? "Use inches and feet" : "Use centimetres and metres"}
+        <button type="button" className="btn-text" onClick={swapUnits}>
+          {swapTitle(units)}
         </button>
       </div>
       <div
@@ -159,7 +161,7 @@ export function Street() {
             {marks.map((value) => (
               <path key={value} className="street-mark" d={`M${across(value)} ${ground}v${value % 5 ? 8 : 14}`} />
             ))}
-            {figure(goat.outline, goat.height, metres + (scale > 100 ? 1.75 : 2.6))}
+            {figure(goat.outline, goat.height, metres + body + 0.4)}
           </g>
           <path className="street-sight" d={`M${across(metres - 0.05)} ${up(phoneAt.y)}L${across(0)} ${up(middle + wide / 2)}M${across(metres - 0.05)} ${up(phoneAt.y)}L${across(0)} ${up(middle - wide / 2)}`} aria-hidden="true" />
           <g transform={`translate(${across(-wide / 2)} ${up(middle + wide / 2)}) scale(${((wide * scale) / scene.size).toFixed(5)})`} aria-hidden="true">
@@ -192,7 +194,7 @@ export function Street() {
               event.preventDefault();
             }}
           >
-            <rect x={across(metres) - 24} y={up(person.height / 10) - 12} width={px(scale * 0.8) + 40} height={px((person.height / 10) * scale) + 16} fill="transparent" />
+            <rect x={across(metres) - 24} y={up(person.height / 10) - 12} width={px(scale * body) + 40} height={px((person.height / 10) * scale) + 16} fill="transparent" />
             {figure(person.outline, person.height, metres)}
           </g>
         </svg>

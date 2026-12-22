@@ -2,7 +2,7 @@
 import { Download } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/i18n";
-import { distanceFor, honest } from "@/qr/reach";
+import { distanceFor, honest } from "@/qr/distance";
 import type { QRDesign } from "@/qr/design";
 import { frameOutline, marks } from "@/qr/scene";
 import { place } from "@/qr/outline";

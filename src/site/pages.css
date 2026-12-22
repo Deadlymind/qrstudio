@@ -12,7 +12,7 @@
   max-width: 9em;
   font-size: clamp(52px, 11.5vw, 188px);
   line-height: 0.92;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 .page-top p {
   max-width: 34em;
@@ -107,13 +107,19 @@ html[dir="rtl"] .answer li {
 }
 @media (max-width: 560px) {
   .sizes table {
-    font-size: 15px;
+    table-layout: fixed;
+    font-size: 14px;
   }
   .sizes :is(td, thead th:not([rowspan])) {
-    padding-inline: 5px 0;
+    padding-inline: 4px 0;
   }
   .sizes thead [rowspan] {
+    width: 27%;
+    padding-inline-end: 0;
     white-space: normal;
+  }
+  .sizes tbody th {
+    padding-inline-end: 0;
   }
 }
 
@@ -135,7 +141,7 @@ html[dir="rtl"] .answer li {
 .lost h1 {
   font-size: clamp(56px, 10vw, 168px);
   line-height: 0.92;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 .lost p {
   max-width: 26em;

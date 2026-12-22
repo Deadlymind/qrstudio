@@ -1,9 +1,11 @@
-import { limitOf, remediesFor, trialIds, usualFor, verdictAt, type Remedy, type TrialId } from "@/qr/bench";
+import { limitOf, remediesFor, verdictAt } from "@/qr/bench";
 import type { QRDesign } from "@/qr/design";
 import type { Picture } from "@/qr/raster";
 import { fewestPixels, tryShot } from "@/qr/reach";
 import { read } from "@/qr/reader";
 import { subjectOf } from "@/qr/subject";
+import { trialIds, usualFor, type Remedy, type TrialId } from "@/qr/trials";
+import { walk } from "./steps";
 
 /** What the decoder is asked to do, in words that can cross into a worker. */
 
@@ -33,13 +35,6 @@ export type News =
  * any two photographs; when it says no, there is a newer job and this one stops.
  */
 export async function perform(job: Job, tell: (news: News) => void, alive: () => Promise<boolean>): Promise<void> {
-  const run = async <T>(work: Generator<void, T>): Promise<T | undefined> => {
-    for (;;) {
-      if (!(await alive())) return undefined;
-      const step = work.next();
-      if (step.done) return step.value;
-    }
-  };
   if (job.kind === "read") {
     for (const picture of job.pictures) {
       if (!(await alive())) return;
@@ -61,7 +56,7 @@ export async function perform(job: Job, tell: (news: News) => void, alive: () =>
   const subject = subjectOf(job.content, job.design, job.logo);
   if (!subject) return tell({ kind: "done" });
   if (job.kind === "measure") {
-    const pixels = await run(fewestPixels(subject));
+    const pixels = await walk(fewestPixels(subject), alive);
     if (pixels !== undefined) tell({ kind: "measured", pixels, modules: subject.modules });
     return;
   }
@@ -70,7 +65,7 @@ export async function perform(job: Job, tell: (news: News) => void, alive: () =>
     return tell({ kind: "shot", id: job.id, value: job.value, passed, photo });
   }
   if (job.kind === "remedies") {
-    const remedies = await run(remediesFor(job.content, job.design, job.logo, job.id, job.width, job.value));
+    const remedies = await walk(remediesFor(job.content, job.design, job.logo, job.id, job.width, job.value), alive);
     if (remedies) tell({ kind: "remedies", id: job.id, remedies });
     return;
   }
@@ -83,7 +78,7 @@ export async function perform(job: Job, tell: (news: News) => void, alive: () =>
     tell({ kind: "verdict", id, usual, ...verdict });
   }
   for (const id of trialIds) {
-    const limit = await run(limitOf(subject, id, job.width, passed[id]));
+    const limit = await walk(limitOf(subject, id, job.width, passed[id]), alive);
     if (limit === undefined) return;
     tell({ kind: "limit", id, limit });
   }

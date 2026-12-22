@@ -6,16 +6,21 @@ import { useCommands } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { ContentPanel } from "./content-panel";
 import { Desk, formatNames, useDesk, type Mode } from "./desk";
-import { DesignPanel, DetailsPanel } from "./design-panel";
+import { DesignPanel } from "./design-panel";
+import { DetailsPanel } from "./details-panel";
 import { useDock } from "./dock";
 import { ExportPanel } from "./export-panel";
 import { Hero } from "./hero";
-import { ManyExport, ManyPanel, ManyPicture, useMany } from "./many";
+import { LogoPanel } from "./logo-panel";
+import { ManyExport, ManyPicture } from "./many-export";
+import { ManyPanel } from "./many-panel";
 import { PagePicture, PrintExport, PrintPanel, usePrint } from "./print";
 import { SavedDialog } from "./saved-dialog";
 import { useSavedDesigns } from "./saved";
 import { FullScreen, Stage } from "./stage";
 import { TestPanel } from "./test-panel";
+import { swapTitle, swapUnits, useUnits } from "./units";
+import { useMany } from "./use-many";
 import type { Reach } from "./decoder";
 import { WarningSheet } from "./warnings";
 import "./stage.css";
@@ -46,7 +51,7 @@ function Workplace() {
   useLocale();
   const { mode } = useDesk();
   const desk = useRef<HTMLDivElement>(null);
-  useDock(desk);
+  useDock(desk, mode === "print" || mode === "many");
   const print = usePrint(mode === "print");
   const many = useMany(mode === "many");
   return (
@@ -70,6 +75,7 @@ function Workplace() {
             <div className="code-mode">
               <ContentPanel />
               <DesignPanel />
+              <LogoPanel />
               <DetailsPanel />
             </div>
           ) : mode === "test" ? (
@@ -94,6 +100,7 @@ function Toolbar() {
   useLocale();
   const { mode, setMode, undo, redo, canUndo, canRedo, untouched, startNew, dialog, setDialog, download, copyPicture, format, pickCode, pickTable, pickLogo } = useDesk();
   const { length: saved } = useSavedDesigns();
+  const units = useUnits();
   const top = useRef<HTMLDivElement>(null);
   const go = (next: Mode) => {
     setMode(next);
@@ -121,6 +128,7 @@ function Toolbar() {
     { id: "redo", title: t("Redo"), group: change, keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
     ...modes.map(({ id, title }, at) => ({ id: `mode-${id}`, title: t(title), group: view, keys: `alt+${at + 1}`, run: () => go(id) })),
     { id: "full", title: t("Full screen"), group: view, run: () => setDialog("full") },
+    { id: "units", title: t(swapTitle(units)), group: view, run: swapUnits },
   ]);
 
   return (

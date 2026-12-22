@@ -3,6 +3,7 @@ import { applyTemplate, DEFAULT_DESIGN, TEMPLATES } from "@/qr/design";
 import { encode, type Code } from "@/qr/encode";
 import { box, follow, type Outline } from "@/qr/outline";
 import { buildScene } from "@/qr/scene";
+import { finish } from "@/work/steps";
 import { contours } from "./contours";
 import { fitText, joinPieces, piecesOf } from "./fit";
 import { pageToSvg } from "./page";
@@ -112,7 +113,7 @@ describe("sheets", () => {
     expect([plan.columns, plan.rows]).toEqual([3, 5]);
     expect(sheet({ kind: "stickers" })[0].items.filter(({ kind }) => kind === "code")).toHaveLength(15);
     const many = Array.from({ length: 32 }, (_, at) => ({ scene, words: `Tree ${at}` }));
-    const pages = stickerPages({ ...defaultPiece, kind: "stickers", stickerWords: true }, DEFAULT_DESIGN, many, set, false);
+    const pages = finish(stickerPages({ ...defaultPiece, kind: "stickers", stickerWords: true }, DEFAULT_DESIGN, many, set, false));
     const { perPage } = planSheet({ ...defaultPiece, kind: "stickers", stickerWords: true }, scene);
     expect(pages).toHaveLength(Math.ceil(32 / perPage));
   });

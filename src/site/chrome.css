@@ -36,8 +36,11 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding-inline: 10px;
   font-weight: 600;
+}
+.top .top-row nav a {
+  padding-inline: 10px;
+  font-size: 17px;
 }
 .top nav a:not([aria-current]) {
   text-decoration-color: transparent;
@@ -104,6 +107,7 @@
   font-weight: 900;
   line-height: 1.02;
   letter-spacing: -0.025em;
+  word-spacing: 0.08em;
   text-wrap: balance;
 }
 .foot ul {
@@ -136,6 +140,14 @@
   .mark img {
     width: 30px;
     height: 30px;
+  }
+  .top .top-row nav a {
+    padding-inline: 4px;
+    font-size: 15px;
+  }
+  /* Elsewhere this is a longer word. */
+  html:not([lang="en"]) .top .top-row nav a {
+    font-size: 13px;
   }
   .top-tools {
     gap: 0;

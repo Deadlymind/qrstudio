@@ -15,8 +15,11 @@ import { type RefObject, useEffect } from "react";
  * --p      phones: 0 large, 1 in the bar
  * data-moved   the code has begun to shrink
  * data-away    the words of the poster have made room for the ones beside the tool
+ *
+ * `page`: what hangs there is a sheet of paper or stands on one. It may be higher than
+ * wide, so its field takes all the room above the buttons.
  */
-export function useDock(desk: RefObject<HTMLDivElement | null>): void {
+export function useDock(desk: RefObject<HTMLDivElement | null>, page: boolean): void {
   useEffect(() => {
     const root = desk.current;
     const find = (name: string) => root?.querySelector<HTMLElement>(name);
@@ -44,13 +47,14 @@ export function useDock(desk: RefObject<HTMLDivElement | null>): void {
       set("--code", `${size}px`);
       root.toggleAttribute("data-moved", share > 0.02);
       if (wide.matches) {
-        const field = still.matches && size === small ? small : Math.max(size, Math.min(tall, free));
+        const last = page ? Math.max(small, window.innerHeight - low) : small;
+        const field = still.matches && size === small ? last : Math.max(size, last, Math.min(tall, free));
         set("--tall", `${field}px`);
         // Once the code has arrived, a column taller than the window moves on until its end is seen.
-        const hidden = Math.max(0, small + low - window.innerHeight);
+        const hidden = Math.max(0, last + low - window.innerHeight);
         set("--lift", `${-Math.min(hidden, Math.max(0, passed - (room - small)))}px`);
         // The button beside the tool is in sight by now, so the poster can let go of its own.
-        root.toggleAttribute("data-away", window.innerHeight - field > 220);
+        root.toggleAttribute("data-away", window.innerHeight - field > Math.min(220, low - 30));
       } else {
         set("--give", `${big - size}px`);
         set("--p", share.toFixed(4));
@@ -109,5 +113,5 @@ export function useDock(desk: RefObject<HTMLDivElement | null>): void {
       window.removeEventListener("resize", resized);
       still.removeEventListener("change", measure);
     };
-  }, [desk]);
+  }, [desk, page]);
 }

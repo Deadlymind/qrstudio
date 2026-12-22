@@ -1,4 +1,4 @@
-import { photograph, pixelWidth, type Shot } from "./camera";
+import { photograph, type Shot } from "./camera";
 import { read, sameBytes } from "./reader";
 import type { Picture } from "./raster";
 
@@ -76,24 +76,4 @@ export function* fewestPixels(subject: Subject): Generator<void, number | null> 
     else bad = middle;
   }
   return pixelsAt(good);
-}
-
-/** Runs a measurement to its end in one go. */
-export function finish<T>(work: Generator<unknown, T>): T {
-  for (;;) {
-    const step = work.next();
-    if (step.done) return step.value;
-  }
-}
-
-/** Metres from which a code of this printed width (metres, quiet zone included) covers so many pixels per module. */
-export const distanceFor = (width: number, modules: number, pixels: number): number => width / modules / (pixels * pixelWidth);
-export const widthFor = (distance: number, modules: number, pixels: number): number => distance * modules * pixels * pixelWidth;
-export const pixelsFor = (width: number, modules: number, distance: number): number => width / modules / (distance * pixelWidth);
-
-/** Two figures are all this estimate is good for; it is rounded down so that it never promises too much. */
-export function honest(value: number): number {
-  if (!(value > 0)) return 0;
-  const unit = 10 ** Math.floor(Math.log10(value) - 1 + 1e-9);
-  return Number((Math.floor(value / unit + 1e-9) * unit).toPrecision(2));
 }

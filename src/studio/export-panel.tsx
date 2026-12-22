@@ -1,5 +1,5 @@
 "use client";
-import { Bookmark, Copy, Download, Expand } from "lucide-react";
+import { Download } from "lucide-react";
 import { useId } from "react";
 import { t } from "@/i18n";
 import { SendMenu } from "@/kit";
@@ -66,16 +66,13 @@ export function ExportPanel() {
       ) : null}
       <div className="export-more">
         <button type="button" className="btn-text" onClick={copyPicture}>
-          <Copy size={18} aria-hidden />
           Copy image
         </button>
         <button type="button" className="btn-text" onClick={() => setDialog("saved")}>
-          <Bookmark size={18} aria-hidden />
           Save design
         </button>
         <SendMenu className="btn-text" like={{ name: "qr-code.png", type: mimeOf.png }} make={async () => [await makeFile("png")]} disabled={!!missing} />
         <button type="button" className="btn-text" onClick={() => setDialog("full")}>
-          <Expand size={18} aria-hidden />
           Full screen
         </button>
       </div>

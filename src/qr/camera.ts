@@ -31,11 +31,6 @@ export type Shot = {
 
 /* ------------------------------ the phone ------------------------------ */
 
-/** A main camera of 26 mm (full frame) filming 1920 pixels across: 67.3 degrees. */
-const filmed = { width: 1920, degrees: 67.3 } as const;
-/** How far one pixel sees sideways at a distance of 1. */
-export const pixelWidth = (2 * Math.tan((filmed.degrees / 2) * (Math.PI / 180))) / filmed.width;
-
 /**
  * Electrons that white paper leaves in one pixel per lux: f/1.8, 1/30 s, a sensor
  * 7.6 mm wide, a third of the light surviving colour filter and silicon.

@@ -137,6 +137,72 @@ test("a link becomes a code with every key, undo takes it back, a reload keeps i
   expect(problems).toEqual([]);
 });
 
+test("the first screen stands still while the page wakes up, and the way out is on it", async ({ page, browser, baseURL }) => {
+  const asleep = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  const before = await asleep.newPage();
+  for (const [width, height] of [[1440, 900], [1366, 650], [1280, 720], [1024, 768], [390, 844], [360, 740]] as const) {
+    const look = async (where: Page) => {
+      await where.setViewportSize({ width, height });
+      await where.goto("/");
+      await settle(where);
+      return Number.parseFloat(await where.locator("h1 .fitted").evaluate((words) => getComputedStyle(words).fontSize));
+    };
+    const drawn = await look(before);
+    const fitted = await look(page);
+    expect(Math.abs(fitted - drawn), `the headline at ${width} by ${height}: ${drawn} px, then ${fitted} px`).toBeLessThan(1.5);
+    if (width < 960) continue;
+    const button = await page.locator(".hero").getByRole("button", { name: "Download PNG" }).boundingBox();
+    expect(button && button.y + button.height, `the button at ${width} by ${height}`).toBeLessThan(height);
+  }
+  await asleep.close();
+});
+
+test("measures in centimetres and metres or in inches and feet", async ({ page }) => {
+  await open(page);
+  const hero = page.locator(".hero");
+  await hero.getByRole("button", { name: "m: Use inches and feet" }).click();
+  await expect(hero.getByRole("spinbutton", { name: "Printed width in inches" })).toHaveValue("4.7");
+  const feet = Number(await hero.getByRole("spinbutton", { name: "Distance in feet" }).inputValue());
+  expect(feet).toBeGreaterThan(9);
+  expect(feet).toBeLessThan(11);
+  await page.reload();
+  await settle(page);
+  await expect(hero.getByRole("spinbutton", { name: "Distance in feet" })).toHaveValue(String(feet));
+  await hero.getByRole("button", { name: "in: Use centimetres and metres" }).click();
+  await expect(hero.getByRole("spinbutton", { name: "Distance in metres" })).toHaveValue("3");
+});
+
+test("too much content and impossible numbers get an answer, not a broken code", async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  await field(page).fill("Leek soup again. ".repeat(110));
+  await choose(page, "High");
+  const out = stage(page);
+  await expect(out.getByText("This is more than one QR code can hold. Shorten it, or lower the error correction.")).toBeVisible();
+  await bring(page, page.locator("#studio"));
+  await expect(out.getByText("Too much content for one QR code")).toBeVisible();
+  await out.getByRole("button", { name: "Download PNG" }).click();
+  await expect(page.locator(".k-toasts").getByText("Too much content for one QR code")).toBeVisible();
+  await shoot(page, "too-long.desktop");
+  await choose(page, "Low");
+  expect(await readScreen(page)).toBe("Leek soup again. ".repeat(110));
+
+  const size = out.getByRole("spinbutton", { name: "Size" });
+  await size.fill("99999");
+  await size.blur();
+  await expect(size).toHaveValue("4096");
+  await size.fill("");
+  await size.blur();
+  await expect(size).toHaveValue("4096");
+  const width = out.getByRole("spinbutton", { name: "Printed width in centimetres" });
+  await width.fill("0");
+  await width.blur();
+  await expect(width).toHaveValue("1");
+  await field(page).fill("");
+  expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+  expect(problems).toEqual([]);
+});
+
 test("downloads what is on the screen in five formats", async ({ page }) => {
   await open(page);
   await field(page).fill("example.com/soup");
@@ -181,7 +247,7 @@ test("tests the code with hard photographs and mends what fails", async ({ page 
   await page.getByRole("tab", { name: /In the dark/ }).click();
   await harder.press("End");
   const pane = page.getByRole("tabpanel", { name: /In the dark/ });
-  await expect(pane.getByText("Does not read")).toBeVisible();
+  await expect(pane.getByText("Fails", { exact: true })).toBeVisible();
   await expect(pane.getByRole("heading", { name: "What to change" })).toBeVisible();
 
   // Pale squares fail in the dark, and the way out that is offered really works.
@@ -283,7 +349,7 @@ test("reads a code from a picture and gives it a new look", async ({ page }) => 
   await expect(page.getByText("An example, until the fields have something in them")).toBeVisible();
   await page.getByRole("textbox", { name: "Network name (SSID)" }).fill("Slow but kind");
   await page.getByRole("textbox", { name: "Password" }).fill("please-be-patient");
-  const old = await saved(page, () => page.locator(".hero").getByRole("button", { name: "Download PNG" }).click());
+  const old = await saved(page, () => stage(page).getByRole("button", { name: "Download PNG" }).click());
   expect(await read(page, old.bytes)).toBe("WIFI:T:WPA;S:Slow but kind;P:please-be-patient;;");
 
   await page.getByRole("button", { name: "New", exact: true }).click();
@@ -314,7 +380,7 @@ test("a logo never covers more than the code can repair", async ({ page }) => {
   await page.getByRole("heading", { name: "Logo", exact: true }).scrollIntoViewIfNeeded();
   await settle(page);
   await shoot(page, "logo.desktop");
-  const file = await saved(page, () => page.locator(".hero").getByRole("button", { name: "Download PNG" }).click());
+  const file = await saved(page, () => stage(page).getByRole("button", { name: "Download PNG" }).click());
   expect(await read(page, file.bytes)).toBe("https://example.com/soup");
 });
 

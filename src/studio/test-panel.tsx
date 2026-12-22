@@ -3,9 +3,9 @@ import { Check, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { locale, t } from "@/i18n";
 import { NumberField } from "@/parts/controls";
-import { trialIds, trialOf, usualFor, type Remedy, type RemedyId, type TrialId } from "@/qr/bench";
 import type { QRDesign } from "@/qr/design";
 import type { Picture } from "@/qr/raster";
+import { trialIds, trialOf, usualFor, type Remedy, type RemedyId, type TrialId } from "@/qr/trials";
 import { useLocale } from "@/use-locale";
 import { ask } from "@/work/decoder";
 import { keyOf, pack } from "./decoder";
@@ -103,7 +103,7 @@ function Verdict({ passed }: { passed: boolean | undefined }) {
     </span>
   ) : (
     <span className="verdict verdict-fail">
-      <X size={18} strokeWidth={4} aria-hidden /> Does not read
+      <X size={18} strokeWidth={4} aria-hidden /> Fails
     </span>
   );
 }

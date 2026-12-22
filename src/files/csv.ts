@@ -1,6 +1,18 @@
 /** Reads tables as spreadsheets write them: comma, semicolon or tab, quotes, line breaks inside quotes. */
 export type Table = { head: string[]; rows: string[][] };
 
+/** The text of a table's file. Spreadsheets write UTF-8, UTF-16 or, on older systems, one byte for each letter. */
+export function textOf(file: ArrayBuffer): string {
+  const bytes = new Uint8Array(file);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
 const signs = [",", ";", "\t", "|"] as const;
 
 /** The sign that splits the first lines most evenly, not counting what is inside quotes. */
@@ -67,7 +79,7 @@ const looksLikeData = (cell: string) => /^(?:https?:\/\/|www\.|\+?\d[\d\s().-]{4
 export function readTable(source: string): Table {
   const rows = parseTable(source);
   if (!rows.length) return { head: [], rows: [] };
-  const width = Math.max(...rows.map((row) => row.length));
+  const width = rows.reduce((most, row) => Math.max(most, row.length), 0);
   const even = rows.map((row) => Array.from({ length: width }, (_, at) => (row[at] ?? "").trim()));
   const named = even.length > 1 && !even[0].some(looksLikeData) && even[0].some(Boolean);
   const head = named ? even[0].map((name, at) => name || letterOf(at)) : Array.from({ length: width }, (_, at) => letterOf(at));

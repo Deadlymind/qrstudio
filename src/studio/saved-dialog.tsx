@@ -11,7 +11,7 @@ import { encode } from "@/qr/encode";
 import { buildScene } from "@/qr/scene";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
-import { dropDesign, keepDesign, newestFirst, newId, StorageFullError, useSavedDesigns, type SavedDesign } from "./saved";
+import { dropDesign, keepDesign, newestFirst, StorageFullError, useSavedDesigns, versionOf, type SavedDesign } from "./saved";
 
 /** Runs a change to the saved designs. Gives back what went wrong, if something did. */
 const attempt = (work: () => void): string | null => {
@@ -76,18 +76,9 @@ function Contents({ close }: { close: () => void }) {
   const shown = gone.length ? [...list, ...gone].sort(newestFirst) : list;
   const known = doc.saved && list.some((entry) => entry.id === doc.saved?.id) ? doc.saved : null;
   const keep = (asNew: boolean) => {
-    const now = Date.now();
     const wanted = fitDesignName(title.trim()) || fitDesignName(name);
     const before = asNew ? undefined : list.find((entry) => entry.id === known?.id);
-    const design: SavedDesign = {
-      id: before?.id ?? newId(),
-      name: wanted,
-      createdAt: before?.createdAt ?? now,
-      updatedAt: now,
-      contentType: doc.type,
-      content: doc.contents[doc.type],
-      design: doc.design,
-    };
+    const design = versionOf({ name: wanted, contentType: doc.type, content: doc.contents[doc.type], design: doc.design }, before);
     const wrong = attempt(() => keepDesign(design));
     setNews(wrong ? { good: false, text: wrong } : { good: true, text: t(before ? "Changes saved" : "Design saved") });
     if (!wrong) edit((current) => ({ ...current, saved: { id: design.id, name: wanted } }), "saved");
@@ -196,14 +187,13 @@ function Entry({ entry, returned, drop }: { entry: SavedDesign; /** Just back fr
   const tell = (wrong: string | null, text?: string) => setNews(wrong ? { good: false, text: wrong } : text ? { good: true, text } : null);
   const rename = () => {
     const wanted = fitDesignName((renaming ?? "").trim());
-    if (wanted && wanted !== entry.name) tell(attempt(() => keepDesign({ ...entry, name: wanted, updatedAt: Date.now() })));
+    if (wanted && wanted !== entry.name) tell(attempt(() => keepDesign(versionOf({ ...entry, name: wanted }, entry))));
     setRenaming(null);
   };
   const duplicate = () => {
-    const now = Date.now();
     const copied = fitDesignName(t("{name} (copy)", { name }));
     tell(
-      attempt(() => keepDesign({ ...entry, id: newId(), name: copied, createdAt: now, updatedAt: now })),
+      attempt(() => keepDesign(versionOf({ ...entry, name: copied }))),
       t("Saved {name}", { name: copied }),
     );
   };
