@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
-import { readKey, removeKey, toast, writeKey } from "@/kit";
-import { asideOf } from "@/kit/keep";
+import { asideOf, readKey, removeKeys, toast, writeKeys } from "@/kit";
 import { dropAllDesigns, keepDesign, useSavedDesigns } from "@/studio/saved";
 import { useLocale } from "@/use-locale";
 
@@ -29,7 +28,7 @@ export function ClearSavedWork() {
   const has = (name: string) => !!drafts && (name in drafts || asideOf(name) in drafts);
   const nothing = !has("studio") && !has("table") && !designs.length;
   const clear = async () => {
-    await Promise.all(places.map((place) => removeKey(place))).catch(() => undefined);
+    await removeKeys(places).catch(() => undefined);
     dropAllDesigns();
     setDrafts({});
     toast.success(t("Cleared your saved work"), {
@@ -38,7 +37,7 @@ export function ClearSavedWork() {
         label: t("Undo"),
         onClick: () => {
           for (const design of designs) keepDesign(design);
-          void Promise.all(Object.entries(drafts ?? {}).map(([place, draft]) => writeKey(place, draft))).then(() => setDrafts(drafts));
+          void writeKeys(Object.entries(drafts ?? {})).then(() => setDrafts(drafts));
         },
       },
     });

@@ -15,7 +15,7 @@ export const questions: readonly Question[] = [
   {
     id: "size",
     q: "How big should I print my QR code?",
-    a: "A tenth of the reading distance is always enough, and most codes need far less. The less a code holds, the larger its squares are, and the squares are what the camera has to see. The line under your code gives the figure for exactly that code.",
+    a: "A tenth of the reading distance is enough for up to about 300 characters, and most codes need far less. The less a code holds, the larger its squares are, and the squares are what the camera has to see. The line under your code gives the figure for exactly that code.",
   },
   {
     id: "distance",
@@ -30,7 +30,7 @@ export const questions: readonly Question[] = [
   {
     id: "logo",
     q: "Can I add my logo to a QR code?",
-    a: "Yes. Under Logo choose a PNG, JPG, WebP, GIF or SVG picture, or drop one on the page. QRStudio raises the error correction when there is room for it, tells you how much of the repair reserve the logo uses, and never lets it cover more than the code can repair.",
+    a: "Yes. Under Logo choose a PNG, JPG, WebP, GIF or SVG picture, or drop one on the page. QRStudio raises the error correction when there is room for it, puts the logo in at a size the code can repair, and tells you how much of that repair it uses. Make it too large and you get a warning.",
   },
   {
     id: "format",

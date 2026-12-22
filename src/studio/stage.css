@@ -508,6 +508,9 @@ progress::-moz-progress-bar {
     width: calc(100% - (100% - var(--bar)) * var(--p, 0));
     height: 100%;
   }
+  .sheet[data-page] {
+    padding: calc(3.5% - (3.5% - 8px) * var(--p, 0));
+  }
   .stage-low {
     display: none;
   }

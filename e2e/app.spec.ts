@@ -563,8 +563,8 @@ test("makes a code for every row of a table", async ({ page }) => {
   // A file of one's own, with a row that cannot work.
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Open a CSV file" }).click()]);
   await chooser.setFiles({ name: "rooms.csv", mimeType: "text/csv", buffer: Buffer.from("Name;Link\nKitchen;example.com/kitchen\nCellar;not a link\n") });
-  await expect(page.getByText("1 code made and read back.").first()).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByText("1 row needs a look.")).toBeVisible();
+  await expect(state).toContainText("1 code made and read back.", { timeout: 40_000 });
+  await expect(state.getByText("1 row needs a look.")).toBeVisible();
   await expect(page.getByText("Enter a valid web address, e.g. example.com/page.")).toBeVisible();
 
   // Emptied by mistake, taken back, and still there after a reload.
