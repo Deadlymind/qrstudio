@@ -558,6 +558,12 @@ progress::-moz-progress-bar {
     padding: 6px 16px;
     font-size: 16px;
   }
+  /* Upright tablets are high enough for the whole poster: the code leaves room for the line and the button below it. */
+  @media (min-width: 620px) {
+    .desk {
+      --big: min(100vw, 72svh, max(280px, 50svh, 100svh - 16.5vw - 335px));
+    }
+  }
   .bar-note .warning-title {
     min-height: 32px;
   }

@@ -37,7 +37,10 @@ export function ClearSavedWork() {
         label: t("Undo"),
         onClick: () => {
           for (const design of designs) keepDesign(design);
-          void writeKeys(Object.entries(drafts ?? {})).then(() => setDrafts(drafts));
+          void writeKeys(Object.entries(drafts ?? {})).then(
+            () => setDrafts(drafts),
+            () => undefined,
+          );
         },
       },
     });

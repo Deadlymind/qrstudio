@@ -424,6 +424,12 @@ test("says what is wrong with a file it cannot use", async ({ page }) => {
   await still(page);
   await expect(page.getByRole("textbox", { name: "Your table" })).toBeInViewport();
   await expect(page.getByText("Your codes will show here, one for every row.").first()).toBeVisible();
+  // Another program may keep a file to itself.
+  await page.evaluate(() => {
+    Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException("locked", "NotReadableError"));
+  });
+  await drop(page, { name: "locked.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Link") });
+  await expect(news.getByText("Couldn't read that file.")).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -886,6 +892,8 @@ for (const [width, height] of [[1920, 1080], [1024, 768], [768, 1024], [360, 740
     await page.goto("/");
     await settle(page);
     await shoot(page, `top.${width}`);
+    // The whole poster is on the first screen, down to its button. Small phones have to scroll a little.
+    if (width > 360) await expect(page.locator(".hero-do .btn")).toBeInViewport({ ratio: 1 });
     await bring(page, page.locator("#studio"));
     await shoot(page, `studio.${width}`);
     expect(await overflow(page)).toEqual([]);

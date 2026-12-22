@@ -179,7 +179,9 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     const [file] = files;
     if (isTable(file)) {
       if (file.size > 5e6) return void toast.error(t("That table is larger than {size} MB.", { size: 5 }));
-      setTable({ name: file.name, text: textOf(await file.arrayBuffer()), at: Date.now() });
+      const text = await file.arrayBuffer().then(textOf, () => null);
+      if (text === null) return void toast.error(t("Couldn't read that file."), { description: t("It may be open in another program. Close it there and try again.") });
+      setTable({ name: file.name, text, at: Date.now() });
       setMode("many");
       toTool();
       return;
