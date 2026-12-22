@@ -136,7 +136,7 @@ export function usePrint(on: boolean): Print {
     if (missing) return explain();
     setMaking(true);
     makeFile(format)
-      .then((file) => save(file, file.name))
+      .then((file) => save(file, file.name, { next: ["pdfkit", "svgsmith"] }))
       .catch(() => toast.error(t("The sheet could not be made."), { description: t("Try it with fewer words or another logo.") }))
       .finally(() => setMaking(false));
   };

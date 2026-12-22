@@ -90,6 +90,7 @@ function Field({ field, value, error: wrong, allDay, onChange }: { field: FieldD
             inputMode={kind === "url" ? "url" : undefined}
             value={days ? value.slice(0, 10) : value}
             placeholder={placeholder}
+            translate={kind === "url" ? "no" : undefined}
             maxLength={maxLength}
             dir={kind === "text" ? "auto" : undefined}
             data-ltr={kind === "text" ? undefined : ""}

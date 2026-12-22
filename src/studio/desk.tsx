@@ -252,7 +252,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     if (missing) return explain();
     setMaking(true);
     makeFile(format)
-      .then((file) => save(file, file.name))
+      .then((file) => save(file, file.name, { next: ["cardcraft", "signaturestudio", "pdfkit"] }))
       .catch(trouble)
       .finally(() => setMaking(false));
   };

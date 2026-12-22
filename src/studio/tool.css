@@ -354,25 +354,46 @@
 
 /* -------------------------------- print ------------------------------- */
 
-.print-what,
-.print-words {
+.print-side {
   display: grid;
   align-content: start;
   gap: 20px;
 }
-.print :is(.choices-tiles, .choices-sheets) {
+.print .choices-tiles {
   max-width: 476px;
 }
 .print .field {
   grid-column: auto;
 }
-@container mode (min-width: 700px) {
+.print .choices-sheets svg {
+  aspect-ratio: 100 / 132;
+}
+.print .standing {
+  transform: scale(0.78);
+  transform-origin: 50% 50%;
+}
+@container mode (min-width: 560px) {
   .print {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 28px 40px;
+    gap: 26px 40px;
   }
-  .print .panel-head {
+  .print > :is(.panel-head, .choices-sheets, .note, .page-here) {
     grid-column: 1 / -1;
+  }
+  .print > .page-here {
+    grid-template-columns: subgrid;
+  }
+  .print .choices-sheets .choices-row {
+    gap: 8px;
+  }
+  .print .choices-sheets .choice {
+    font-size: 17px;
+  }
+  .print .choices-sheets svg {
+    aspect-ratio: 1;
+  }
+  .print .standing {
+    transform: none;
   }
 }
 
@@ -400,9 +421,14 @@
   grid-column: auto;
 }
 .many-state {
+  display: grid;
+  gap: 4px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.many-state > :first-child {
   font-size: 19px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 .many-table {
   max-height: 560px;

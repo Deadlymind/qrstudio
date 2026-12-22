@@ -61,7 +61,7 @@ export const CONTENT_TYPES: ContentTypeDef[] = [
         key: "url",
         label: "Website URL",
         kind: "url",
-        placeholder: "https://example.com",
+        placeholder: "example.com/page",
         required: true,
         hint: "https:// is added automatically if you leave it out.",
         maxLength: 2000,

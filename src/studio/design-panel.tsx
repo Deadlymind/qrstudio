@@ -15,7 +15,7 @@ import {
   type Fill,
   type FillMode,
 } from "@/qr/design";
-import type { Code } from "@/qr/encode";
+import { encode, type Code } from "@/qr/encode";
 import { showpiece } from "@/qr/showpiece";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
@@ -42,9 +42,11 @@ const palettes = PALETTES.map(({ name, color, ground }) => ({
 /** Everything about how the code looks, on one page beside the code itself. */
 export function DesignPanel() {
   useLocale();
-  const { shown } = useDesk();
-  // The tiles follow a moment later, so that typing never waits for them.
-  const code = useDeferredValue(shown.code);
+  const { address, shown } = useDesk();
+  // The tiles show the visitor's own code, and that of this page while there is none, say because a text is too long.
+  const base = useMemo(() => shown.code ?? encode(`https://${address}`, "M"), [address, shown.code]);
+  // They follow a moment later, so that typing never waits for them.
+  const code = useDeferredValue(base);
   return (
     <section className="panel design" aria-labelledby="design-title">
       <h2 id="design-title">Make it yours</h2>

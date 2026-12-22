@@ -85,11 +85,11 @@ export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
             ))}
             <Column id={`${id}-names`} label="File names" head={head} value={many.names} none="Name them after the content" onChange={many.setNames} />
           </div>
-          <p className="many-state" role="status" data-user-content="">
-            {manyState(many)}
-            {rows.length > ready.length ? ` ${plural(rows.length - ready.length, "{count} row needs a look.", "{count} rows need a look.")}` : ""}
-            {total > mostRows ? ` ${t("Only the first {most} rows are used.", { most: mostRows.toLocaleString(locale()) })}` : ""}
-          </p>
+          <div className="many-state" role="status" data-user-content="">
+            <p>{manyState(many)}</p>
+            {rows.length > ready.length ? <p>{plural(rows.length - ready.length, "{count} row needs a look.", "{count} rows need a look.")}</p> : null}
+            {total > mostRows ? <p>{t("Only the first {most} rows are used.", { most: mostRows.toLocaleString(locale()) })}</p> : null}
+          </div>
           <div className="many-table" tabIndex={0} role="region" aria-label="The rows of your table">
             <table>
               <thead>

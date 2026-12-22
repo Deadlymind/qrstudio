@@ -65,7 +65,7 @@ export function useManyFiles({ ready, rows }: Many, on: boolean): ManyFiles {
     }
     try {
       const made = await work(scenes(), step);
-      if (made) save(made.blob, made.name);
+      if (made) save(made.blob, made.name, { next: ["pdfkit"] });
     } catch {
       toast.error(t("The files could not be made."), { description: t("Try a smaller size or fewer rows.") });
     } finally {

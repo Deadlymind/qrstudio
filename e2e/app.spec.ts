@@ -256,6 +256,9 @@ test("too much content and impossible numbers get an answer, not a broken code",
   await expect(out.getByText("This is more than one QR code can hold. Shorten it, or lower the error correction.")).toBeVisible();
   await bring(page, page.locator("#studio"));
   await expect(out.locator(".export .note")).toHaveText("Too much content for one QR code");
+  // Without a code of its own the tool keeps all its choices.
+  await expect(page.getByRole("radio", { name: "Sunset" })).toHaveCount(1);
+  await expect(page.getByRole("radio", { name: "Liquid" })).toHaveCount(1);
   // It looks switched off, but whoever presses it all the same is told why.
   await out.getByRole("button", { name: "Download PNG" }).click({ force: true });
   await expect(page.locator(".k-toasts").getByText("Too much content for one QR code")).toBeVisible();
@@ -475,7 +478,7 @@ test("tests the code with hard photographs and mends what fails", async ({ page 
 
   // Pale squares fail in the dark, and the way out that is offered really works.
   await tab(page, "Code").click();
-  const colour = page.getByRole("textbox", { name: "Pattern colour" });
+  const colour = page.getByRole("textbox", { name: "Pattern colour", exact: true });
   await colour.fill("#dadada");
   await colour.blur();
   await tab(page, "Test").click();
@@ -560,7 +563,8 @@ test("makes a code for every row of a table", async ({ page }) => {
   // A file of one's own, with a row that cannot work.
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Open a CSV file" }).click()]);
   await chooser.setFiles({ name: "rooms.csv", mimeType: "text/csv", buffer: Buffer.from("Name;Link\nKitchen;example.com/kitchen\nCellar;not a link\n") });
-  await expect(page.getByText("1 code made and read back. 1 row needs a look.")).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText("1 code made and read back.").first()).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText("1 row needs a look.")).toBeVisible();
   await expect(page.getByText("Enter a valid web address, e.g. example.com/page.")).toBeVisible();
 
   // Emptied by mistake, taken back, and still there after a reload.
@@ -884,6 +888,12 @@ for (const [width, height] of [[1920, 1080], [1024, 768], [768, 1024], [360, 740
     await shoot(page, `top.${width}`);
     await bring(page, page.locator("#studio"));
     await shoot(page, `studio.${width}`);
+    expect(await overflow(page)).toEqual([]);
+    expect(await ragged(page)).toEqual([]);
+    await page.keyboard.press("Alt+3");
+    await expect(page.locator(".page:visible").first()).toBeVisible();
+    await still(page);
+    await shoot(page, `print.${width}`);
     expect(await overflow(page)).toEqual([]);
     expect(await ragged(page)).toEqual([]);
   });
