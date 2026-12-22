@@ -1,0 +1,147 @@
+/* Header and footer: the same on every page, printed on the poster's own ground. */
+
+.top {
+  background: var(--sign);
+  color: var(--on-sign);
+}
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 64px;
+  padding-inline: var(--edge);
+}
+:root {
+  --edge: clamp(16px, 2.8vw, 40px);
+}
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+.mark img {
+  width: 34px;
+  height: 34px;
+}
+.top nav {
+  margin-inline-start: auto;
+}
+.top nav a,
+.top nav span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 10px;
+  font-weight: 600;
+}
+.top nav a:not([aria-current]) {
+  text-decoration-color: transparent;
+}
+.top nav a:hover {
+  text-decoration-color: currentColor;
+}
+.top nav [aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 4px;
+  text-underline-offset: 0.3em;
+}
+.top-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.top .ld-lang {
+  min-width: 44px;
+  height: 44px;
+  border-radius: 0;
+  font: 700 14px/1 var(--font);
+}
+.top .k-loadout,
+.theme {
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+}
+.theme {
+  display: grid;
+  place-items: center;
+}
+.theme:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.theme .moon,
+.dark .theme .sun {
+  display: none;
+}
+.dark .theme .moon {
+  display: block;
+}
+
+.foot {
+  background: var(--ink);
+  color: #f1e6c0;
+}
+.dark .foot {
+  border-top: 4px solid var(--yellow);
+}
+.foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 40px 64px;
+  padding: 56px var(--edge) 28px;
+}
+.foot-promise {
+  max-width: 17em;
+  color: var(--yellow);
+  font-size: clamp(28px, 3.4vw, 48px);
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.foot ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+.foot li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.foot small {
+  display: block;
+  padding: 18px var(--edge) 28px;
+  color: #b5a97f;
+  font-size: 14px;
+}
+
+@media (max-width: 560px) {
+  .top-row {
+    gap: 6px;
+    height: 56px;
+  }
+  .mark {
+    font-size: 20px;
+    gap: 8px;
+  }
+  .mark img {
+    width: 30px;
+    height: 30px;
+  }
+  .top-tools {
+    gap: 0;
+  }
+  .foot-row {
+    padding-top: 40px;
+    gap: 28px;
+  }
+}

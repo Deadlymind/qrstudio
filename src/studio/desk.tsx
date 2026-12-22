@@ -1,0 +1,300 @@
+"use client";
+import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { FormatError, imageOf, logoPicture, makeLogo, mimeOf, scenePicture, sceneSvgFile, sizesOf } from "@/draw/canvas";
+import { namer } from "@/files/zip";
+import { t } from "@/i18n";
+import { copy, save, toast, useDraft, useHistory, useIntake } from "@/kit";
+import { defaultPiece } from "@/print/pieces";
+import { CONTENT_TYPE_MAP, summarizeContent, type ContentType, type ContentValues } from "@/qr/content";
+import { DEFAULT_DESIGN, type QRDesign } from "@/qr/design";
+import { encode, type Level } from "@/qr/encode";
+import { readPayload } from "@/qr/payload";
+import type { Picture } from "@/qr/raster";
+import { useLocale } from "@/use-locale";
+import { ask } from "@/work/decoder";
+import { keyOf, useReach, type Reach } from "./decoder";
+import type { SavedDesign } from "./saved";
+import { newDoc, readDoc, show, widths, type Doc, type Shown } from "./state";
+
+export type Mode = "code" | "test" | "print" | "many";
+export type Format = "png" | "svg" | "pdf" | "jpeg" | "webp";
+export const formatNames: Record<Format, string> = { png: "PNG", svg: "SVG", pdf: "PDF", jpeg: "JPEG", webp: "WebP" };
+
+type Edit = (change: (doc: Doc) => Doc, label?: string) => void;
+export type DeskValue = {
+  /** Where this app lives, without "https://". */
+  address: string;
+  doc: Doc;
+  edit: Edit;
+  restyle: (patch: Partial<QRDesign>, label?: string) => void;
+  shown: Shown;
+  /** What to call it: the link, the network, the person. */
+  name: string;
+  reach: Reach;
+  busy: boolean;
+  mode: Mode;
+  setMode: (mode: Mode) => void;
+  format: Format;
+  setFormat: (format: Format) => void;
+  /** Null when a file can be made; otherwise what is missing. */
+  missing: string | null;
+  making: boolean;
+  makeFile: (format: Format) => Promise<File>;
+  download: () => void;
+  copyPicture: () => void;
+  untouched: boolean;
+  startNew: () => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  fill: (type: ContentType, values: ContentValues) => void;
+  openSaved: (design: SavedDesign) => void;
+  pickLogo: () => void;
+  takeLogo: (file: File) => void;
+  pickCode: () => void;
+  pickTable: () => void;
+  /** A table that came in as a file, for the "many" mode. */
+  table: { name: string; text: string; at: number } | null;
+  dialog: "saved" | "full" | null;
+  setDialog: (dialog: "saved" | "full" | null) => void;
+};
+
+const DeskContext = createContext<DeskValue | null>(null);
+export function useDesk(): DeskValue {
+  const desk = use(DeskContext);
+  if (!desk) throw new Error("useDesk belongs inside <Desk>");
+  return desk;
+}
+
+const isUntouched = (doc: Doc) =>
+  doc.type === "url" &&
+  doc.design === DEFAULT_DESIGN &&
+  doc.width === widths.usual &&
+  doc.piece === defaultPiece &&
+  Object.entries(doc.contents).every(([type, values]) => Object.entries(CONTENT_TYPE_MAP[type as ContentType].defaults).every(([key, value]) => values[key] === value));
+
+const most = 20; // megabytes
+const pictureTypes = ".png,.jpg,.jpeg,.webp,.gif,.svg,.avif,.bmp";
+const tableTypes = ".csv,.tsv,.txt";
+const isTable = (file: File) => /\.(csv|tsv|txt)$/i.test(file.name) || /^text\/(csv|tab-separated-values|plain)$/.test(file.type);
+
+/** What a decoder finds in a picture, or null. */
+const readPicture = async (file: File): Promise<string | null> => {
+  const pictures: Picture[] = sizesOf(await imageOf(file));
+  return new Promise((resolve) => {
+    ask("read", { kind: "read", pictures }, (news) => {
+      if (news.kind === "found") resolve(news.text);
+      if (news.kind === "done") resolve(null);
+    });
+  });
+};
+
+export function Desk({ address, first, children }: { address: string; first: Reach; children: ReactNode }) {
+  useLocale();
+  const history = useHistory<Doc>(newDoc);
+  const { value: doc, set, reset } = history;
+  const own = `https://${address}`;
+  const { type, contents, design } = doc;
+  const shown = useMemo(() => show({ type, contents, design }, own), [type, contents, design, own]);
+  const [start] = useState(() => ({ key: keyOf(own, DEFAULT_DESIGN), reach: first }));
+  const { reach, busy } = useReach(shown.content, design, start);
+  const [mode, setMode] = useState<Mode>("code");
+  const [format, setFormat] = useState<Format>("png");
+  const [making, setMaking] = useState(false);
+  const [dialog, setDialog] = useState<DeskValue["dialog"]>(null);
+  const [table, setTable] = useState<DeskValue["table"]>(null);
+  const untouched = isUntouched(doc);
+
+  const draft = useDraft<Doc>(
+    "studio",
+    untouched ? null : doc,
+    (stored) => {
+      // Whoever types before the draft is there means what they type.
+      if (untouched) reset(readDoc(stored));
+    },
+    2,
+  );
+
+  const edit: Edit = set;
+  const restyle = useCallback<DeskValue["restyle"]>((patch, label) => set((now) => ({ ...now, design: { ...now.design, ...patch } }), label), [set]);
+  const name = shown.state === "own" || shown.state === "example" ? "QRStudio" : summarizeContent(type, contents[type], t);
+
+  /* ------------------------------- files in ------------------------------ */
+
+  const wish = useRef<"logo" | "code" | "table" | null>(null);
+  const fill = useCallback<DeskValue["fill"]>((kind, values) => set((now) => ({ ...now, type: kind, contents: { ...now.contents, [kind]: { ...CONTENT_TYPE_MAP[kind].defaults, ...values } }, saved: null })), [set]);
+
+  const addLogo = async (file: File) => {
+    if (file.size > most * 1e6) return void toast.error(t("That picture is larger than {size} MB.", { size: most }));
+    try {
+      const { logo, shape } = await makeLogo(file);
+      // A logo hides squares, so the code gets as much repair as its content has room for.
+      const level = (["H", "Q"] as Level[]).find((each) => !shown.content || encode(shown.content, each)) ?? design.errorCorrection;
+      const raised = level !== design.errorCorrection && design.errorCorrection !== "H";
+      restyle({ logo, logoShape: shape, ...(raised ? { errorCorrection: level } : {}) });
+      toast.success(t("Logo added"), {
+        id: "logo",
+        description: raised ? t(level === "H" ? "Error correction was raised to H to keep the code readable." : "Error correction was raised to Q to keep the code readable.") : undefined,
+        action: { label: t("Undo"), onClick: history.undo },
+      });
+    } catch {
+      toast.error(t("Couldn't read that image."), { description: t("Use a PNG, JPG, WebP, GIF or SVG image.") });
+    }
+  };
+
+  const takeText = (text: string) => {
+    const found = readPayload(text);
+    fill(found.type, found.values);
+    setMode("code");
+    toast.success(t("Read the code"), {
+      id: "read",
+      description: found.exact ? t("Its content is in the fields. Give it a new look, the content stays the same.") : t("Its content is in the fields. The new code says the same in slightly different characters."),
+      action: { label: t("Undo"), onClick: history.undo },
+    });
+  };
+
+  const takeFiles = async (files: File[], picked: boolean) => {
+    const wanted = picked ? wish.current : null;
+    wish.current = null;
+    const [file] = files;
+    if (isTable(file)) {
+      if (file.size > 5e6) return void toast.error(t("That table is larger than {size} MB.", { size: 5 }));
+      setTable({ name: file.name, text: await file.text(), at: Date.now() });
+      setMode("many");
+      return;
+    }
+    if (wanted === "logo") return void (await addLogo(file));
+    toast.info(t("Looking for a code in the picture…"), { id: "read" });
+    const text = await readPicture(file).catch(() => null);
+    if (text) return takeText(text);
+    toast.dismiss("read");
+    // A picture without a code that nobody asked to be read can only be meant as a logo.
+    if (wanted !== "code") return void (await addLogo(file));
+    toast.error(t("No code found in this picture"), { id: "read", description: t("Cut it out closer, or take the photograph straight on and in better light.") });
+  };
+
+  const intake = useIntake({
+    accept: `${pictureTypes},${tableTypes},image/*,text/csv`,
+    dropText: t("Drop a picture of a code, a logo or a table"),
+    onFiles: (files, how) => void takeFiles(files, how === "picked"),
+  });
+  const { pick } = intake;
+  const pickFor = useCallback(
+    (what: "logo" | "code" | "table") => {
+      wish.current = what;
+      pick();
+    },
+    [pick],
+  );
+
+  /* ------------------------------- files out ------------------------------ */
+
+  const { scene, state } = shown;
+  const missing =
+    state === "ready" || state === "own"
+      ? null
+      : state === "example"
+        ? t("This is an example. Fill in the fields to make your own.")
+        : state === "too-long"
+          ? t("Too much content for one QR code")
+          : t("Fix the highlighted fields");
+
+  const makeFile = async (wanted: Format): Promise<File> => {
+    if (!scene || missing) throw new Error(missing ?? "");
+    const title = state === "own" ? "QRStudio" : name;
+    let blob: Blob;
+    if (wanted === "svg") blob = sceneSvgFile(scene, design.size, title);
+    else if (wanted === "pdf") {
+      const { pagesToPdf } = await import("@/files/pdf");
+      const logo = scene.logo ? await logoPicture(scene.logo.src, 512) : null;
+      blob = await pagesToPdf([{ width: doc.width, height: doc.width, items: [{ kind: "code", scene, x: 0, y: 0, size: doc.width }] }], title, logo);
+    } else blob = await scenePicture(scene, wanted, design.size, doc.width / 1000);
+    return new File([blob], namer()(state === "own" ? "qrstudio" : name, wanted === "jpeg" ? "jpg" : wanted, "qr-code"), { type: mimeOf[wanted] });
+  };
+
+  const trouble = (error: unknown) => {
+    if (error instanceof FormatError) toast.error(t("This browser cannot write {format} pictures.", { format: formatNames[error.message as Format] }), { description: t("Choose PNG, which every program can open.") });
+    else toast.error(t("Export failed."), { description: t("Try a smaller size, or SVG, which has no size limit.") });
+  };
+
+  const download = () => {
+    if (making) return;
+    if (missing) return void toast.error(missing);
+    setMaking(true);
+    makeFile(format)
+      .then((file) => save(file, file.name))
+      .catch(trouble)
+      .finally(() => setMaking(false));
+  };
+
+  const copyPicture = () => {
+    if (missing) return void toast.error(missing);
+    // The clipboard only takes PNG, and wants the promise during the click.
+    void copy(
+      makeFile("png").then((file) => file.slice(0, file.size, "image/png")),
+      t("Copied the picture. Paste it into any document or chat."),
+    );
+  };
+
+  const startNew = () => {
+    const old = doc;
+    reset(newDoc());
+    setMode("code");
+    void draft.forget();
+    toast.info(t("Started a new code"), { id: "new", action: { label: t("Undo"), onClick: () => reset(old) } });
+  };
+
+  const openSaved = (saved: SavedDesign) => {
+    set((now) => ({
+      ...now,
+      type: saved.contentType,
+      contents: { ...now.contents, [saved.contentType]: saved.content },
+      design: saved.design,
+      saved: { id: saved.id, name: saved.name },
+    }));
+    setMode("code");
+    setDialog(null);
+  };
+
+  const value: DeskValue = {
+    address,
+    doc,
+    edit,
+    restyle,
+    shown,
+    name,
+    reach,
+    busy,
+    mode,
+    setMode,
+    format,
+    setFormat,
+    missing,
+    making,
+    makeFile,
+    download,
+    copyPicture,
+    untouched,
+    startNew,
+    undo: history.undo,
+    redo: history.redo,
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
+    fill,
+    openSaved,
+    pickLogo: () => pickFor("logo"),
+    takeLogo: (file) => void addLogo(file),
+    pickCode: () => pickFor("code"),
+    pickTable: () => pickFor("table"),
+    table,
+    dialog,
+    setDialog,
+  };
+  return (
+    <DeskContext value={value}>
+      {intake.field}
+      {children}
+    </DeskContext>
+  );
+}

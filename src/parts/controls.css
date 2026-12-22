@@ -1,0 +1,363 @@
+/* Fields and switches. Chosen things are blocks of ink; the knob of a slider is a corner mark. */
+
+.choices legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.choices-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.choice {
+  position: relative;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choice:has(:focus-visible) {
+  z-index: 1;
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+.choices-cells .choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 -2px -2px 0;
+  padding: 6px 14px;
+  border: 2px solid var(--rule);
+  font-weight: 600;
+}
+.choices-cells .choice:hover {
+  background: var(--wash);
+}
+.choices .choice:has(:checked) {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.choices-kinds .choices-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 2px solid var(--hair);
+}
+.choices-kinds .choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-bottom: 2px solid var(--hair);
+  font-size: 18px;
+  font-weight: 600;
+}
+.choices-kinds .choice:hover {
+  background: var(--wash);
+}
+.choices-kinds .choice:has(:checked) {
+  border-bottom-color: var(--fill);
+}
+.choices-kinds svg {
+  flex: none;
+}
+
+.choices-tiles .choices-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 4px;
+}
+.choices-tiles .choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px 9px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.choices-tiles .choice:hover {
+  background: var(--wash);
+}
+.choices-tiles .choice svg {
+  width: 52px;
+  height: 52px;
+}
+
+.choices-swatches .choices-row {
+  gap: 8px;
+}
+.choices-swatches .choice {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--rule);
+}
+.choices-swatches .choice svg {
+  width: 100%;
+  height: 100%;
+}
+.choices-swatches .choice:has(:checked) {
+  outline: 4px solid var(--fill);
+  outline-offset: 2px;
+}
+
+/* Written fields */
+.field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.field > label,
+.colour > label,
+.slide > label {
+  font-weight: 600;
+  line-height: 1.25;
+}
+.field :is(input, textarea, select),
+.colour input[type="text"],
+.number,
+.saved-text input {
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 12px;
+  border: 2px solid var(--rule);
+  border-radius: 0;
+  background: var(--field);
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.field textarea {
+  resize: vertical;
+}
+.field select,
+.export-size select {
+  appearance: none;
+  padding-inline-end: 38px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 20px center,
+    right 13px center;
+  background-size: 7px 7px;
+  background-repeat: no-repeat;
+}
+html[dir="rtl"] :is(.field select, .export-size select) {
+  background-position:
+    left 13px center,
+    left 20px center;
+}
+.field :is(input, textarea, select):focus-visible,
+.colour input:focus-visible,
+.number:focus-visible {
+  outline: 4px solid var(--fill);
+  outline-offset: 0;
+}
+::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+[aria-invalid="true"]:not(:focus) {
+  border-style: dashed;
+}
+.field-row {
+  position: relative;
+  display: block;
+}
+.field-row:has(.icon-button) input {
+  padding-inline-end: 56px;
+}
+.field-row .icon-button {
+  position: absolute;
+  inset-inline-end: 2px;
+  top: 2px;
+}
+.error {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.field > .error,
+td .error {
+  padding-inline-start: 14px;
+  border-inline-start: 6px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, var(--ink) 0 5px, var(--yellow) 5px 10px) 6;
+}
+.note {
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.lead {
+  max-width: 62ch;
+}
+
+.number {
+  width: auto;
+  min-height: 44px;
+  padding: 4px 8px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+}
+.number::-webkit-inner-spin-button,
+.number::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.slide {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+}
+.slide-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  direction: ltr;
+}
+.slide-value > span {
+  min-width: 1.4em;
+}
+.slide > :is(input[type="range"], .note) {
+  grid-column: 1 / -1;
+}
+input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: linear-gradient(var(--rule), var(--rule)) center / 100% 4px no-repeat;
+  cursor: grab;
+}
+input[type="range"]:active {
+  cursor: grabbing;
+}
+/* A corner mark: a ring, a gap, a square. */
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: var(--fill);
+  box-shadow:
+    inset 0 0 0 4px var(--fill),
+    inset 0 0 0 8px var(--page);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 0;
+  background: var(--fill);
+  box-shadow:
+    inset 0 0 0 4px var(--fill),
+    inset 0 0 0 8px var(--page);
+}
+input[type="range"]:focus-visible {
+  outline-offset: 0;
+}
+
+.tick {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 44px;
+}
+.tick input {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border: 4px solid var(--rule);
+  background: var(--field);
+  cursor: pointer;
+}
+.tick input:checked {
+  box-shadow:
+    inset 0 0 0 4px var(--field),
+    inset 0 0 0 14px var(--rule);
+}
+.tick label {
+  padding-block: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.tick .note {
+  grid-column: 2;
+  margin-top: -8px;
+}
+
+.colour {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.colour-row {
+  display: flex;
+  direction: ltr;
+}
+.colour input[type="color"] {
+  flex: none;
+  width: 52px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid var(--rule);
+  border-inline-end: 0;
+  background: none;
+  cursor: pointer;
+}
+.colour input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.colour input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+.colour input[type="color"]::-moz-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+.colour input[type="text"] {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.icon-button:hover:not(:disabled) {
+  background: var(--wash);
+}
+.icon-button:disabled {
+  color: var(--quiet);
+  opacity: 0.55;
+}
+
+@media (forced-colors: active) {
+  .choice:has(:checked) {
+    outline: 3px solid Highlight;
+  }
+}

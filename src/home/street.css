@@ -1,0 +1,117 @@
+/* Night in both themes: ink, with the lit things in yellow. */
+.street {
+  --text: #f7edc9;
+  --rule: #ffd22e;
+  --wash: #2c2715;
+  --quiet: #bdb189;
+  --fill: #ffd22e;
+  --on-fill: #16130b;
+  background: #16130b;
+  color: #ffd22e;
+  padding: clamp(48px, 7vw, 104px) 0 0;
+  overflow: hidden;
+}
+.dark .street {
+  border-top: 5px solid #ffd22e;
+}
+.street h2 {
+  max-width: 17em;
+  padding-inline: var(--edge);
+  font-size: clamp(36px, 5.6vw, 84px);
+}
+.street .quantity {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.12em;
+  white-space: nowrap;
+  direction: ltr;
+}
+.street h2 .number {
+  min-height: 0;
+  padding: 0 0.05em;
+  border-width: 0 0 0.09em;
+  background: transparent;
+  color: #ffffff;
+  font-size: 1em;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.street h2 .number:hover {
+  background: #2c2715;
+}
+.street-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px 40px;
+  margin-top: 24px;
+  padding-inline: var(--edge);
+  color: #f7edc9;
+}
+.street-words p {
+  max-width: 34em;
+}
+.street-words .btn-text {
+  margin-top: -8px;
+}
+.street > p {
+  padding: 20px var(--edge) 80px;
+  color: #f7edc9;
+}
+.street-view {
+  direction: ltr;
+  margin-top: 8px;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+.street-view svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.street-far {
+  fill: #2f2917;
+}
+.street-lit {
+  fill: #6d5a17;
+}
+.street-ground {
+  fill: #2f2917;
+}
+.street-near {
+  fill: #a58a26;
+}
+.street-mark {
+  stroke: #8d8055;
+  stroke-width: 2;
+}
+.street-sight {
+  stroke: #ffd22e;
+  stroke-width: 1.5;
+  fill: none;
+}
+.street-line {
+  stroke: #ffd22e;
+  stroke-width: 3;
+}
+.street-figure {
+  fill: #ffffff;
+  font-size: 18px;
+  font-weight: 800;
+}
+.street-distance {
+  stroke: #2f2917;
+  stroke-width: 12px;
+  paint-order: stroke;
+  font-size: 22px;
+}
+.street-person {
+  fill: #ffd22e;
+  outline: none;
+}
+.street-person:focus-visible rect {
+  stroke: #ffffff;
+  stroke-width: 3;
+}
