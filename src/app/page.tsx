@@ -5,12 +5,12 @@ import { fewestPixels } from "@/qr/reach";
 import { subjectOf } from "@/qr/subject";
 import { Footer } from "@/site/footer";
 import { Header } from "@/site/header";
-import { SITE_ADDRESS, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/site/site";
+import { SITE_ADDRESS, SITE_CODE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/site/site";
 import { Studio } from "@/studio/studio";
 import { finish } from "@/work/steps";
 
 /** The first code is measured while the page is built, so its honest line is there from the start. */
-const subject = subjectOf(`https://${SITE_ADDRESS}`, DEFAULT_DESIGN);
+const subject = subjectOf(SITE_CODE, DEFAULT_DESIGN);
 const first = { pixels: subject ? finish(fewestPixels(subject)) : null, modules: subject?.modules ?? 0 };
 
 const about = {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DesignNote } from "@/design/DesignSwitch";
 import { Footer } from "@/site/footer";
 import { Header } from "@/site/header";
 import { SOURCE_URL } from "@/site/site";
@@ -47,7 +48,8 @@ export default function Privacy() {
           <section className="answer" aria-labelledby="sent">
             <h2 id="sent">What goes over the network</h2>
             <div>
-              <p>Only the files of this site. Like every web server, the one that delivers them sees the address your request comes from. QRStudio adds nothing to that: no analytics, no cookies, no scripts or fonts from other companies.</p>
+              <p>Only the files of this site. Like every web server, the one that delivers them sees the address your request comes from. QRStudio adds nothing to that: no analytics, no tracking cookies, no scripts or fonts from other companies.</p>
+              <DesignNote />
               <p>If you press “Use my current location”, your browser asks you first, and the answer goes into the fields and nowhere else.</p>
               <p>“Send to…” opens another Loadout app in a new tab and hands the file over inside your browser. It is not uploaded.</p>
             </div>

@@ -1,116 +1,129 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { isContentType, readContent, type ContentType, type ContentValues } from "@/qr/content";
-import { readDesign, type QRDesign } from "@/qr/design";
+import { fromClassic, readKey, writeKey } from "@/kit";
+import { joined, newestFirst, readList, stampOf, type SavedDesign } from "./shelf";
 
-/**
- * Designs kept under a name, in this browser only. The place and the shape are those
- * of the first version of the app, so what people saved back then still opens.
+/*
+ * Designs kept under a name, in this browser only. The classic design of the app has a list of its own at
+ * the same address. What is new or changed there is taken over; only the button that clears everything writes to it.
  */
-export type SavedDesign = {
-  id: string;
-  name: string;
-  createdAt: number;
-  updatedAt: number;
-  contentType: ContentType;
-  content: ContentValues;
-  design: QRDesign;
-};
-
-const key = "qrstudio:designs:v1";
-const listeners = new Set<() => void>();
-const none: readonly SavedDesign[] = [];
+const classicKey = "qrstudio:designs:v1";
+/** Ours lies in the database, beside the draft: localStorage is small, and the classic list needs its room there. */
+const place = "designs";
+/** Other tabs hear of a change through this small entry in localStorage. */
+const signal = "qrstudio:designs:changed";
 
 export class StorageFullError extends Error {}
 
-function read(entry: unknown): SavedDesign | null {
-  if (!entry || typeof entry !== "object") return null;
-  const { id, name, createdAt, updatedAt, contentType, content, design } = entry as Record<string, unknown>;
-  // A kind this version does not know would have nothing to show and nothing to open.
-  if (typeof id !== "string" || !isContentType(contentType)) return null;
-  const time = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
-  return {
-    id,
-    name: typeof name === "string" && name.trim() ? name.slice(0, 80) : "",
-    createdAt: time(createdAt),
-    updatedAt: time(updatedAt),
-    contentType,
-    content: readContent(contentType, content),
-    design: readDesign(design),
-  };
-}
-
-/** In this order, so that a deleted one that comes back is where it was. */
-export const newestFirst = (a: SavedDesign, b: SavedDesign): number => b.createdAt - a.createdAt;
-
-/** The designs in the store, and beside them what this version cannot read: it stays there for one that can. */
-function parse(raw: string | null): { list: readonly SavedDesign[]; strange: readonly unknown[] } {
-  try {
-    const all: unknown = JSON.parse(raw || "[]");
-    if (!Array.isArray(all)) return { list: none, strange: [] };
-    const entries = all.map((stored: unknown) => ({ stored, entry: read(stored) }));
-    return {
-      list: entries.flatMap(({ entry }) => entry ?? []).sort(newestFirst),
-      strange: entries.flatMap(({ stored, entry }) => (entry || !stored ? [] : [stored])),
-    };
-  } catch {
-    return { list: none, strange: [] };
-  }
-}
-
-let known: string | null | undefined;
-let list: readonly SavedDesign[] = none;
-let strange: readonly unknown[] = [];
-/** Reads the store again only when it has changed. */
-function savedDesigns(): readonly SavedDesign[] {
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(key);
-  } catch {
-    return none;
-  }
-  if (raw !== known) {
-    known = raw;
-    ({ list, strange } = parse(raw));
-  }
-  return list;
-}
-
-function write(next: readonly unknown[]) {
-  try {
-    if (next.length) localStorage.setItem(key, JSON.stringify(next));
-    else localStorage.removeItem(key);
-  } catch (error) {
-    throw error instanceof DOMException && /quota/i.test(error.name) ? new StorageFullError() : error;
-  }
+const none: readonly SavedDesign[] = [];
+let shown = none;
+const listeners = new Set<() => void>();
+function show(list: readonly SavedDesign[]) {
+  shown = list;
   for (const listener of listeners) listener();
 }
 
-export function keepDesign(design: SavedDesign): void {
-  const now = savedDesigns();
-  write([...(now.some(({ id }) => id === design.id) ? now.map((entry) => (entry.id === design.id ? design : entry)) : [design, ...now]), ...strange]);
-}
-export const dropDesign = (id: string): void => write([...savedDesigns().filter((entry) => entry.id !== id), ...strange]);
-export const dropAllDesigns = (): void => write([]);
+const classicText = (): string | null => {
+  try {
+    return localStorage.getItem(classicKey);
+  } catch {
+    return null;
+  }
+};
+const parsed = (text: string | null): unknown => {
+  try {
+    return JSON.parse(text ?? "[]");
+  } catch {
+    return [];
+  }
+};
 
+async function write(entries: readonly unknown[]): Promise<void> {
+  try {
+    await writeKey(place, entries.length ? entries : undefined);
+  } catch (error) {
+    throw error instanceof DOMException && /quota/i.test(error.name) ? new StorageFullError() : error;
+  }
+  try {
+    localStorage.setItem(signal, String(Date.now()));
+  } catch {
+    // Without it another tab sees the change when it is opened again.
+  }
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+/** One after the other. */
+function inTurn(work: () => Promise<void>): Promise<void> {
+  const turn = queue.then(work);
+  queue = turn.catch(() => undefined);
+  return turn;
+}
+
+/**
+ * Takes over what the classic design has saved since the last time, then makes the change, if there is one.
+ * Both work on what lies in the store, because another tab may have written there.
+ */
+const update = (change?: (now: readonly SavedDesign[]) => readonly SavedDesign[]): Promise<void> =>
+  inTurn(async () => {
+    const theirs = readList(parsed(classicText())).list;
+    let stored: ReturnType<typeof readList>;
+    try {
+      stored = readList(await readKey(place));
+    } catch (error) {
+      // No database in this browser. What the classic design has can still be opened.
+      show(theirs);
+      throw error;
+    }
+    const { news, taken } = fromClassic(place, theirs, stampOf);
+    const ours = new Set(fromClassic(place, stored.list, stampOf).news);
+    const all = joined(stored.list, news, (design) => ours.has(design));
+    const next = change ? [...change(all)].sort(newestFirst) : all;
+    try {
+      if (change || news.length) {
+        await write([...next, ...stored.strange]);
+        taken();
+      }
+      show(next);
+    } catch (error) {
+      show(all);
+      throw error;
+    }
+  });
+
+export const keepDesign = (design: SavedDesign): Promise<void> => update((now) => [design, ...now.filter(({ id }) => id !== design.id)]);
+export const dropDesign = (id: string): Promise<void> => update((now) => now.filter((entry) => entry.id !== id));
+
+const refresh = () => void update().catch(() => undefined);
+const heard = ({ key }: StorageEvent) => {
+  if (key === signal || key === classicKey || key === null) refresh();
+};
 const listen = (listener: () => void) => {
-  const changed = (event: StorageEvent) => {
-    if (event.key === key || event.key === null) listener();
-  };
+  if (!listeners.size) {
+    window.addEventListener("storage", heard);
+    refresh();
+  }
   listeners.add(listener);
-  window.addEventListener("storage", changed);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", changed);
+    if (!listeners.size) window.removeEventListener("storage", heard);
   };
 };
-export const useSavedDesigns = (): readonly SavedDesign[] => useSyncExternalStore(listen, savedDesigns, () => none);
+export const useSavedDesigns = (): readonly SavedDesign[] => useSyncExternalStore(listen, () => shown, () => none);
 
-const newId = (): string => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
-
-/** Something to keep: a design of its own, or the next version of one there is. */
-export function versionOf(kept: Pick<SavedDesign, "name" | "contentType" | "content" | "design">, before?: SavedDesign): SavedDesign {
-  const now = Date.now();
-  const { name, contentType, content, design } = kept;
-  return { id: before?.id ?? newId(), name, createdAt: before?.createdAt ?? now, updatedAt: now, contentType, content, design };
-}
+/** The lists of both designs, as they are stored. */
+export type Shelves = { own: unknown; classic: string | null };
+export const readShelves = async (): Promise<Shelves> => ({ own: await readKey(place).catch(() => undefined), classic: classicText() });
+/** How many designs there are in both together. One that came from the classic design is the same one. */
+export const countOn = ({ own, classic }: Shelves): number => {
+  const all = [own, parsed(classic)].flatMap((list): unknown[] => (Array.isArray(list) ? list : []));
+  return new Set(all.map((entry) => (entry as { id?: unknown } | null)?.id ?? entry)).size;
+};
+/** Puts both lists back. */
+export const setShelves = ({ own, classic }: Shelves): Promise<void> =>
+  inTurn(async () => {
+    if (classic === null) localStorage.removeItem(classicKey);
+    else localStorage.setItem(classicKey, classic);
+    await write(Array.isArray(own) ? own : []);
+    show(readList(own).list);
+  });
+export const clearShelves = (): Promise<void> => setShelves({ own: undefined, classic: null });

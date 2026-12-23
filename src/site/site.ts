@@ -2,6 +2,8 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 /** The same without "https://", the way people say it. */
 export const SITE_ADDRESS = SITE_URL.replace(/^https?:\/\//, "");
+/** What the app's own codes hold: the start page in this design. Without the wish the server answers with the classic one. */
+export const SITE_CODE = `${SITE_URL}?look=new`;
 
 export const SITE_NAME = "QRStudio";
 export const SITE_TITLE = "QRStudio: free QR code generator with logo, colours and PDF export";

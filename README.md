@@ -4,7 +4,7 @@
 
 Type a link and get a QR code that says from how far away it reads. Give it colours, shapes and a logo, photograph it the hard way before you print it, and take it home as a picture, a poster, a table tent or a sheet of stickers.
 
-[Open QRStudio](https://qrstudio.deadlymind.com) or look at [the other free tools](https://deadlymind.com/loadout).
+[Open QRStudio](https://qrstudio.deadlymind.com/?look=new) or look at [the other free tools](https://deadlymind.com/loadout).
 
 ## What it does
 
@@ -36,6 +36,8 @@ A static Next.js site without a server. The parts that matter have no framework 
 
 Screen, SVG, pixels and PDF are all drawn from the same scene, so they cannot differ. The decoder is [jsQR](https://github.com/cozmo/jsQR), which shares no code with the encoder; when it returns the bytes that went in, the code is right.
 
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of this design. Designs saved in the classic one arrive here by themselves, and its own list stays as it is.
+
 ## Working on it
 
 Use Node.js 26 and npm 11 or newer.
@@ -50,10 +52,10 @@ npm run build      # writes the site to out/
 npm run e2e        # the built site in a browser
 ```
 
-Set `NEXT_PUBLIC_SITE_URL` to the address the site will have: it is used for link previews, and it is what the first code on the page leads to. A push to `main` checks the project and publishes it.
+Set `NEXT_PUBLIC_SITE_URL` to the address the site will have: it is used for link previews, and it is what the first code on the page leads to (with `?look=new`, so that a phone opens this design). The workflow on `main` builds both designs and publishes them together.
 
 ## Privacy
 
-Everything happens in the browser. Content, logos and tables are not sent anywhere; there is no analytics and there are no cookies. The code you are working on, your table and your saved designs are kept in the browser's storage and can be cleared on the privacy page.
+Everything happens in the browser. Content, logos and tables are not sent anywhere, and there is no analytics. The only cookie remembers which design you have chosen. The code you are working on, your table and your saved designs are kept in the browser's storage and can be cleared on the privacy page.
 
 QR Code is a registered trademark of DENSO WAVE INCORPORATED.

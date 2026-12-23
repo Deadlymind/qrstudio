@@ -188,6 +188,10 @@
     gap: 0;
     margin-inline-start: auto;
   }
+  /* It stands in the menu, below the pages. */
+  .top-tools .ld-design {
+    display: none;
+  }
   .foot-row {
     padding-top: 40px;
     gap: 28px;

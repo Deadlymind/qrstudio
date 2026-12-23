@@ -126,7 +126,8 @@
 .unit::after {
   content: "";
   position: absolute;
-  inset: -10px -10px -10px -4px;
+  inset-block: -10px;
+  inset-inline: -4px -10px;
 }
 .reach-bad {
   display: flex;
@@ -434,8 +435,11 @@ progress::-moz-progress-bar {
     width: var(--code, var(--big));
     height: var(--tall, calc(100svh - 64px));
   }
+  /* It lies above the code: in the moment before the code has given way, the tool can be used already. */
   .work {
     grid-area: work;
+    position: relative;
+    z-index: 3;
     min-height: 100svh;
   }
   .bar-note,

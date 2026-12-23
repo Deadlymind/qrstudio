@@ -11,18 +11,18 @@ import { encode } from "@/qr/encode";
 import { buildScene } from "@/qr/scene";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
-import { dropDesign, keepDesign, newestFirst, StorageFullError, useSavedDesigns, versionOf, type SavedDesign } from "./saved";
+import { dropDesign, keepDesign, StorageFullError, useSavedDesigns } from "./saved";
+import { newestFirst, versionOf, type SavedDesign } from "./shelf";
 
-/** Runs a change to the saved designs. Gives back what went wrong, if something did. */
-const attempt = (work: () => void): string | null => {
-  try {
-    work();
-    return null;
-  } catch (error) {
-    const why = error instanceof StorageFullError ? t("Browser storage is full. Delete some saved designs or use a smaller logo.") : t("This browser does not let the page keep anything.");
-    return `${t("Couldn't save the design.")} ${why}`;
-  }
-};
+/** What went wrong with a change to the saved designs, if something did. */
+const troubleWith = (change: Promise<void>): Promise<string | null> =>
+  change.then(
+    () => null,
+    (error: unknown) => {
+      const why = error instanceof StorageFullError ? t("Browser storage is full. Delete some saved designs or use a smaller logo.") : t("This browser does not let the page keep anything.");
+      return `${t("Couldn't save the design.")} ${why}`;
+    },
+  );
 
 const nameOf = (entry: SavedDesign): string => entry.name || summarizeContent(entry.contentType, entry.content, t);
 
@@ -79,11 +79,15 @@ function Contents({ close }: { close: () => void }) {
   const gone = dropped.filter((entry) => !list.some((each) => each.id === entry.id));
   const shown = gone.length ? [...list, ...gone].sort(newestFirst) : list;
   const known = doc.saved && list.some((entry) => entry.id === doc.saved?.id) ? doc.saved : null;
-  const keep = (asNew: boolean) => {
+  const busy = useRef(false);
+  const keep = async (asNew: boolean) => {
+    if (busy.current) return;
+    busy.current = true;
     const wanted = fitDesignName(title.trim()) || fitDesignName(name);
     const before = asNew ? undefined : list.find((entry) => entry.id === known?.id);
     const design = versionOf({ name: wanted, contentType: doc.type, content: doc.contents[doc.type], design: doc.design }, before);
-    const wrong = attempt(() => keepDesign(design));
+    const wrong = await troubleWith(keepDesign(design));
+    busy.current = false;
     tell(form, wrong, t(before ? "Changes saved" : "Design saved"));
     if (!wrong) edit((current) => ({ ...current, saved: { id: design.id, name: wanted } }), "saved");
   };
@@ -99,7 +103,7 @@ function Contents({ close }: { close: () => void }) {
         className="saved-new"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!missing) keep(false);
+          if (!missing) void keep(false);
         }}
       >
         <div className="field">
@@ -120,7 +124,7 @@ function Contents({ close }: { close: () => void }) {
           {known ? "Save changes" : "Save design"}
         </button>
         {known ? (
-          <button type="button" className="btn-line" disabled={!!missing} onClick={() => keep(true)}>
+          <button type="button" className="btn-line" disabled={!!missing} onClick={() => void keep(true)}>
             Save as new
           </button>
         ) : null}
@@ -145,9 +149,8 @@ function Contents({ close }: { close: () => void }) {
                   aria-describedby={`${id}-${entry.id}`}
                   autoFocus
                   onClick={() => {
-                    const wrong = attempt(() => keepDesign(entry));
-                    tell(form, wrong);
-                    if (!wrong) setReturned(entry.id);
+                    setReturned(entry.id);
+                    void troubleWith(keepDesign(entry)).then((wrong) => tell(form, wrong));
                   }}
                 >
                   Undo
@@ -161,9 +164,8 @@ function Contents({ close }: { close: () => void }) {
                 news={news}
                 tell={(wrong, text) => tell(entry.id, wrong, text)}
                 drop={() => {
-                  const wrong = attempt(() => dropDesign(entry.id));
-                  tell(form, wrong);
-                  if (!wrong) setDropped([...dropped.filter(({ id }) => id !== entry.id), entry]);
+                  setDropped([...dropped.filter(({ id }) => id !== entry.id), entry]);
+                  void troubleWith(dropDesign(entry.id)).then((wrong) => tell(form, wrong));
                 }}
               />
             ),
@@ -205,15 +207,12 @@ function Entry({
   }, [entry]);
   const rename = () => {
     const wanted = fitDesignName((renaming ?? "").trim());
-    if (wanted && wanted !== entry.name) tell(attempt(() => keepDesign(versionOf({ ...entry, name: wanted }, entry))));
+    if (wanted && wanted !== entry.name) void troubleWith(keepDesign(versionOf({ ...entry, name: wanted }, entry))).then((wrong) => tell(wrong));
     setRenaming(null);
   };
   const duplicate = () => {
     const copied = fitDesignName(t("{name} (copy)", { name }));
-    tell(
-      attempt(() => keepDesign(versionOf({ ...entry, name: copied }))),
-      t("Saved {name}", { name: copied }),
-    );
+    void troubleWith(keepDesign(versionOf({ ...entry, name: copied }))).then((wrong) => tell(wrong, t("Saved {name}", { name: copied })));
   };
   const picture = () => {
     if (!scene) return;

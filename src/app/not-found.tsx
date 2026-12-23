@@ -7,7 +7,7 @@ import { buildScene } from "@/qr/scene";
 import { holed } from "@/site/broken";
 import { Footer } from "@/site/footer";
 import { Header } from "@/site/header";
-import { SITE_URL } from "@/site/site";
+import { SITE_CODE } from "@/site/site";
 import "@/site/pages.css";
 
 export const metadata: Metadata = {
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-const code = encode(SITE_URL, holed.errorCorrection);
+const code = encode(SITE_CODE, holed.errorCorrection);
 const scene = code && buildScene(code, holed);
 
 export default function NotFound() {

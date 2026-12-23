@@ -17,6 +17,7 @@ import {
 } from "@/qr/design";
 import { encode, type Code } from "@/qr/encode";
 import { showpiece } from "@/qr/showpiece";
+import { SITE_CODE } from "@/site/site";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
 import { CentreTile, FrameTile, LookTile, PatternTile } from "./tiles";
@@ -42,9 +43,9 @@ const palettes = PALETTES.map(({ name, color, ground }) => ({
 /** Everything about how the code looks, on one page beside the code itself. */
 export function DesignPanel() {
   useLocale();
-  const { address, shown } = useDesk();
+  const { shown } = useDesk();
   // The tiles show the visitor's own code, and that of this page while there is none, say because a text is too long.
-  const base = useMemo(() => shown.code ?? encode(`https://${address}`, "M"), [address, shown.code]);
+  const base = useMemo(() => shown.code ?? encode(SITE_CODE, "M"), [shown.code]);
   // They follow a moment later, so that typing never waits for them.
   const code = useDeferredValue(base);
   return (

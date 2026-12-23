@@ -10,10 +10,11 @@ import { CONTENT_TYPE_MAP, problemOf, summarizeContent, type ContentType, type C
 import { DEFAULT_DESIGN, type QRDesign } from "@/qr/design";
 import { readPayload } from "@/qr/payload";
 import type { Picture } from "@/qr/raster";
+import { SITE_CODE } from "@/site/site";
 import { useLocale } from "@/use-locale";
 import { ask } from "@/work/decoder";
 import { keyOf, useReach, type Reach } from "./decoder";
-import type { SavedDesign } from "./saved";
+import type { SavedDesign } from "./shelf";
 import { isUntouched, newDoc, readDoc, show, withLogo, type Doc, type Shown } from "./state";
 import { toTool } from "./to-tool";
 
@@ -92,10 +93,9 @@ export function Desk({ address, first, children }: { address: string; first: Rea
   useLocale();
   const history = useHistory<Doc>(newDoc);
   const { value: doc, set, reset } = history;
-  const own = `https://${address}`;
   const { type, contents, design } = doc;
-  const shown = useMemo(() => show({ type, contents, design }, own), [type, contents, design, own]);
-  const [start] = useState(() => ({ key: keyOf(own, DEFAULT_DESIGN), reach: first }));
+  const shown = useMemo(() => show({ type, contents, design }, SITE_CODE), [type, contents, design]);
+  const [start] = useState(() => ({ key: keyOf(SITE_CODE, DEFAULT_DESIGN), reach: first }));
   const { reach, busy } = useReach(shown.content, design, start);
   const [mode, setTab] = useState<Mode>("code");
   const setMode = useCallback((next: Mode) => {
@@ -148,7 +148,7 @@ export function Desk({ address, first, children }: { address: string; first: Rea
     try {
       const { logo, shape } = await makeLogo(file);
       const { logo: old, logoShape, logoSize, errorCorrection } = latest.current.design;
-      const patch = withLogo(latest.current, logo, shape, own);
+      const patch = withLogo(latest.current, logo, shape, SITE_CODE);
       restyle(patch);
       toast.success(t("Logo added"), {
         id: "logo",

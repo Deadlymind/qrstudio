@@ -113,7 +113,7 @@ export function ManyPanel({ many, files }: { many: Many; files: ManyFiles }) {
             {columnsOf(type).map(({ key, label }) => (
               <Column key={key} id={`${id}-${key}`} label={label} head={head} value={mapping[key] ?? -1} none={key === "password" ? "None, the network is open" : "Leave it out"} onChange={(column) => many.setColumn(key, column)} />
             ))}
-            <Column id={`${id}-names`} label="File names" head={head} value={many.names} none="Name them after the content" onChange={many.setNames} />
+            <Column id={`${id}-names`} label="File names" head={head} value={many.names} none="From the content" onChange={many.setNames} />
           </div>
           {type === "event" ? <ZoneNote /> : null}
           <div className="many-state" role="status" data-user-content="">

@@ -115,6 +115,8 @@ const onTop = async (one: Locator, other: Locator) => {
   const [a, b] = [await one.boundingBox(), await other.boundingBox()];
   return !!a && !!b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 };
+/** What the first code on the page holds: this page, in this design. */
+const home = "https://qrstudio.deadlymind.com?look=new";
 const field = (page: Page) => page.getByRole("textbox", { name: "Type a link" });
 /** One of several, by its name. The choice itself is an invisible field over its picture. */
 const choose = (page: Page | Locator, name: string) => page.getByRole("radio", { name, exact: true }).check();
@@ -130,7 +132,7 @@ test.describe("before any script has run", () => {
     await shoot(page, "no-script.desktop");
     const picture = await page.locator(".sheet .picture").screenshot();
     const other = await browser.newPage();
-    expect(await read(other, picture)).toBe("https://qrstudio.deadlymind.com");
+    expect(await read(other, picture)).toBe(home);
     await other.close();
     await expect(page.locator(".hero .reach")).toContainText("Reads from about");
   });
@@ -158,7 +160,7 @@ test.describe("without a connection", () => {
 test("a link becomes a code with every key, undo takes it back, a reload keeps it", async ({ page }) => {
   const problems = watch(page);
   await open(page);
-  expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+  expect(await readScreen(page)).toBe(home);
   await expect(page.getByRole("spinbutton", { name: "Distance in metres" }).first()).toHaveValue("3");
   await expect(page.getByRole("spinbutton", { name: "Printed width in centimetres" }).first()).toHaveValue("12");
 
@@ -306,7 +308,7 @@ test("too much content and impossible numbers get an answer, not a broken code",
   await width.blur();
   await expect(width).toHaveValue("1");
   await field(page).fill("");
-  expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+  expect(await readScreen(page)).toBe(home);
   expect(problems).toEqual([]);
 });
 
@@ -364,13 +366,17 @@ test("a picture holds the code as large as it promises, at every size", async ({
   }
 });
 
+/** The list of the classic design, which has the same address, and puts it there. */
+const classic = (page: Page) => page.evaluate(() => localStorage.getItem("qrstudio:designs:v1"));
+const setClassic = (page: Page, list: readonly object[]) => page.evaluate((text) => localStorage.setItem("qrstudio:designs:v1", text), JSON.stringify(list));
+
 test("a design saved by the first version opens as it was, and nothing in the store gets lost", async ({ page }) => {
   // The first version said nothing about the shape of a logo.
   const logo = `data:image/png;base64,${png(512, 160, () => [200, 30, 30, 255]).buffer.toString("base64")}`;
   const old = { id: "old", name: "Kitchen door", createdAt: 1, updatedAt: 1, contentType: "url", content: { url: "example.com/soup" }, design: { errorCorrection: "H", logo, logoSize: 0.3, size: 1024 } };
   const strange = { id: "later", name: "From a later version", contentType: "scent", content: { smell: "leek" } };
   await open(page);
-  await page.evaluate((list) => localStorage.setItem("qrstudio:designs:v1", JSON.stringify(list)), [old, strange]);
+  await setClassic(page, [old, strange]);
   await page.reload();
   await settle(page);
   await field(page).fill("example.com/bread");
@@ -389,13 +395,45 @@ test("a design saved by the first version opens as it was, and nothing in the st
   await offer.click();
   await expect(field(page)).toHaveValue("example.com/bread");
 
-  // Another design is saved, and what this version cannot read is still there for one that can.
-  await page.getByRole("button", { name: "Saved designs" }).click();
+  // Another design is saved here. The list of the classic design stays as it is, with what this version cannot read.
+  const saves = page.getByRole("button", { name: "Saved designs" });
+  const names = box.getByRole("listitem").getByRole("heading");
+  await saves.click();
   await box.getByRole("textbox", { name: "Name" }).fill("Bread bin");
   await box.getByRole("button", { name: "Save design" }).click();
-  await expect(box.getByRole("listitem")).toHaveCount(2);
-  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("qrstudio:designs:v1") ?? "[]") as { name: string }[]);
-  expect(kept.map(({ name }) => name).sort()).toEqual(["Bread bin", "From a later version", "Kitchen door"]);
+  await expect(names).toHaveText(["Bread bin", "Kitchen door"]);
+  expect(await classic(page)).toBe(JSON.stringify([old, strange]));
+
+  // Later somebody goes on over there: with the design from before, and with a new one. Both arrive, and neither twice.
+  const newer = { ...old, updatedAt: 2, content: { url: "example.com/stew" } };
+  const another = { ...old, id: "another", name: "Back door", createdAt: 3, updatedAt: 3 };
+  await setClassic(page, [another, newer, strange]);
+  await page.reload();
+  await settle(page);
+  await saves.click();
+  await expect(names).toHaveText(["Bread bin", "Back door", "Kitchen door"]);
+  // What is deleted here does not come back from there.
+  await box.getByRole("listitem").filter({ hasText: "Back door" }).getByRole("button", { name: "Delete" }).click();
+  await expect(box.getByText("Deleted Back door")).toBeVisible();
+  await page.reload();
+  await settle(page);
+  await saves.click();
+  await expect(names).toHaveText(["Bread bin", "Kitchen door"]);
+  await box.getByRole("button", { name: "Open Kitchen door", exact: true }).click();
+  await expect(field(page)).toHaveValue("example.com/stew");
+
+  // "Clear saved work" means both lists, and so does the way back. Two are here, and two more only over there.
+  await page.goto("/privacy/");
+  await expect(page.getByText("4 saved designs")).toBeVisible();
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(page.getByText("Right now this browser keeps nothing of yours.")).toBeVisible();
+  expect(await classic(page)).toBeNull();
+  await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("4 saved designs")).toBeVisible();
+  expect(await classic(page)).toBe(JSON.stringify([another, newer, strange]));
+  await open(page);
+  await saves.click();
+  await expect(names).toHaveText(["Bread bin", "Kitchen door"]);
 });
 
 test("fills the screen with the code, but never with an example", async ({ page }) => {
@@ -442,7 +480,7 @@ test("every step can be taken back, down to the first one, and made again", asyn
   await expect(page.getByRole("textbox", { name: "Headline" })).toHaveValue("Scan me");
   await tab(page, "Code").click();
   await expect(field(page)).toHaveValue("");
-  expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+  expect(await readScreen(page)).toBe(home);
   for (let step = 0; step < 40 && (await redo.isEnabled()); step += 1) await redo.click();
   await expect(redo).toBeDisabled();
   await expect(page.getByRole("textbox", { name: "First name" })).toHaveValue("Minna");
@@ -488,7 +526,7 @@ test("says what is wrong with a file it cannot use", async ({ page }) => {
   await drop(page, samples.image());
   await expect(news.getByText("Logo added", { exact: true })).toBeVisible({ timeout: 20_000 });
   // The message stands beside the code, which somebody may be scanning, and above the link that is being typed.
-  expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+  expect(await readScreen(page)).toBe(home);
   for (const other of [field(page), page.locator(".hero").getByRole("button", { name: "Download PNG" })]) expect(await onTop(news.locator(".k-toast").last(), other)).toBe(false);
   await shoot(page, "message.desktop");
   // A table with nothing in it leaves an empty table, not a broken page.
@@ -1066,7 +1104,7 @@ test("the header of a phone reads name, language, theme, menu, Loadout, down to 
     await page.setViewportSize({ width, height: 700 });
     await page.goto("/");
     await settle(page);
-    const parts = [header.getByRole("link", { name: "QRStudio" }).first(), header.locator(".ld-lang"), header.getByRole("button", { name: "Change between light and dark" }), header.getByRole("button", { name: "Open menu" }), header.locator(".k-loadout")];
+    const parts = [header.getByRole("link", { name: "QRStudio" }).first(), header.locator(".ld-lang:visible"), header.getByRole("button", { name: "Change between light and dark" }), header.getByRole("button", { name: "Open menu" }), header.locator(".k-loadout")];
     let end = 0;
     for (const part of parts) {
       const box = await part.boundingBox();
@@ -1077,6 +1115,7 @@ test("the header of a phone reads name, language, theme, menu, Loadout, down to 
     expect(await overflow(page)).toEqual([]);
     await header.getByRole("button", { name: "Open menu" }).click();
     await expect(header.getByRole("link", { name: "FAQ" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Classic design" })).toBeVisible();
     await shoot(page, `menu.${width}`);
   }
   await header.getByRole("link", { name: "FAQ" }).click();
@@ -1122,7 +1161,7 @@ for (const lang of ["de", "ar", "ja"]) {
       await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
       await settle(page, 400);
       await shoot(page, `top-${lang}.${size}`);
-      expect(await readScreen(page)).toBe("https://qrstudio.deadlymind.com");
+      expect(await readScreen(page)).toBe(home);
       await bring(page, page.locator("#studio"));
       await shoot(page, `studio-${lang}.${size}`);
       expect(await ragged(page), size).toEqual([]);
@@ -1152,7 +1191,7 @@ test("looks right at night, on a phone and on a page that is not there", async (
   await page.goto("/there-is-nothing-here/");
   await settle(page);
   // The hole in the code on this page is real, and so is the way back.
-  expect(await read(page, await page.locator(".lost svg").last().screenshot())).toBe("https://qrstudio.deadlymind.com");
+  expect(await read(page, await page.locator(".lost svg").last().screenshot())).toBe(home);
   await open(page, "phone");
   for (const part of [".street", "#types"]) {
     await bring(page, page.locator(part));
