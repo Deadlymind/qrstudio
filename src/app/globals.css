@@ -203,4 +203,16 @@ html:not([lang="en"]) .grid[data-slot="tabs-list"] > [data-slot="tabs-trigger"] 
   html:not([lang="en"]) button > .border-t .text-\[10px\] {
     font-size: 9.4px;
   }
+  html:not([lang="en"]) button > .border-t .text-xs {
+    font-size: 10.8px;
+  }
+}
+html:not([lang="en"]) button.p-2 > span.max-w-full {
+  max-width: none;
+  margin-inline: -4px;
+}
+@media (max-width: 345px) {
+  html:not([lang="en"]) button.p-2 > span.max-w-full {
+    font-size: 10.5px;
+  }
 }
