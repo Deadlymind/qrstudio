@@ -457,3 +457,10 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     outline: 3px solid Highlight;
   }
 }
+
+@media (max-width: 350px) {
+  .choices-kinds .choice {
+    gap: 8px;
+    padding-inline: 8px 2px;
+  }
+}

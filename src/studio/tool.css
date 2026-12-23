@@ -556,3 +556,18 @@
     position: static;
   }
 }
+
+/* The smallest phones: four words in a row, each in one piece. */
+@media (max-width: 350px) {
+  .modes button {
+    padding-inline: 0.2em;
+    font-size: 17px;
+    overflow-wrap: normal;
+  }
+}
+/* “Saved” is a short word, “Сохранённые” would run off the screen. The button keeps its symbol, its count and its name. */
+@media (max-width: 420px) {
+  :root:not([lang="en"]) .tools .tool-word {
+    display: none;
+  }
+}
