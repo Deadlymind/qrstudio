@@ -227,3 +227,15 @@ html:not([lang="en"]) button.p-2 > span.max-w-full {
     letter-spacing: -0.01em;
   }
 }
+
+/* On phones the tick of the chosen design stands on the edge of its picture, so that the name keeps its room. */
+@media (max-width: 400px) {
+  html:not([lang="en"]) button > .border-t.px-2\.5 {
+    position: relative;
+  }
+  html:not([lang="en"]) button > .border-t.px-2\.5 > .min-w-0 + * {
+    position: absolute;
+    inset-inline-end: 6px;
+    top: -10px;
+  }
+}
