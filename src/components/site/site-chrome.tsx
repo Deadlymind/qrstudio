@@ -55,7 +55,8 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ms-auto flex items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground sm:flex">
+          {/* On tablets the longest languages have no room for it beside the design button. */}
+          <span className="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground sm:flex md:max-[790px]:[&:is(:lang(fr),:lang(ru))]:hidden md:max-[845px]:[&:lang(es)]:hidden">
             <ShieldCheck className="size-3.5 text-success" /> 100% in-browser
           </span>
           <LanguageMenu />
