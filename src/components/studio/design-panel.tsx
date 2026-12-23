@@ -77,7 +77,7 @@ export function DesignPanel({
             className="flex h-auto min-w-0 flex-col gap-1 rounded-lg py-1.5 text-[11px] whitespace-normal max-[375px]:px-0.5 max-[345px]:text-[10px] sm:flex-row sm:text-xs"
           >
             <Icon className="size-4" />
-            <span className="min-w-0 wrap-anywhere">{label}</span>
+            <span className="min-w-0">{label}</span>
           </TabsTrigger>
         ))}
       </TabsList>

@@ -30,7 +30,8 @@ export function ContentTypePicker({
   onChange: (t: ContentType) => void;
 }) {
   return (
-    // Keep the two rows aligned and let longer labels wrap on small phones.
+    // A column is never narrower than its longest word, so on a narrow phone it takes room from the others.
+    // In other languages language.css lets long words break. "WhatsApp" is a name and stays whole everywhere.
     <div
       role="radiogroup"
       aria-label="QR code type"
@@ -55,7 +56,7 @@ export function ContentTypePicker({
             )}
           >
             <Icon className="size-4.5" />
-            <span className="max-w-full wrap-anywhere text-center">{t.label}</span>
+            <span className={cn("max-w-full text-center", t.id === "whatsapp" && "whitespace-nowrap")}>{t.label}</span>
           </button>
         );
       })}

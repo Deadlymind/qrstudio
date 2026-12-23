@@ -50,7 +50,7 @@ function TemplateCard({
       </div>
       <div className="flex items-center justify-between gap-1 border-t px-2.5 py-2">
         <div className="min-w-0">
-          <div className="wrap-anywhere text-xs font-semibold">{template.name}</div>
+          <div className="text-xs font-semibold">{template.name}</div>
           <div className="wrap-anywhere text-[10px] text-muted-foreground">{template.tags.join(" · ")}</div>
         </div>
         {active && (

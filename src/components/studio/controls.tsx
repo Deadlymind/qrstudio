@@ -316,7 +316,7 @@ export function OptionTiles<T extends string>({
             )}
           >
             <span className="flex size-10 items-center justify-center text-foreground">{render(o.value)}</span>
-            <span className="max-w-full wrap-anywhere text-center">{o.label}</span>
+            <span className="max-w-full text-center">{o.label}</span>
           </button>
         );
       })}
