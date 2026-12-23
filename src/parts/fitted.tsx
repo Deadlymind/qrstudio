@@ -23,20 +23,27 @@ export function Fitted({ words, children }: { /** The English text. */ words: st
       if (!room || (!force && Math.abs(room - width) < 1)) return;
       width = room;
       const style = getComputedStyle(element);
-      const size = Number.parseFloat(style.fontSize) || 16;
       const em = 200;
       pen.font = `${style.fontWeight} ${em}px ${style.fontFamily}`;
-      const tight = (Number.parseFloat(style.letterSpacing) || 0) / size;
-      const apart = (Number.parseFloat(style.wordSpacing) || 0) / size;
-      const place = {
-        width: room,
-        height: Number.parseFloat(style.maxHeight) || Number.POSITIVE_INFINITY,
-        lines: Number.parseInt(style.getPropertyValue("--lines"), 10) || 1,
-        leading: (Number.parseFloat(style.lineHeight) || size) / size,
-      };
-      const fitted = fitText(t(words), place, (line) => pen.measureText(line).width / em + tight * line.length + apart * (line.split(" ").length - 1));
-      // A hair smaller than it could be: measuring and setting round differently.
-      if (fitted.size) element.style.fontSize = `${Math.floor(fitted.size * 0.985 * 10) / 10}px`;
+      // The space between letters may come from the headline around it and stay the same at every size. Its share is
+      // then another one at the new size, so the size is worked out again until it stays.
+      for (let round = 0; round < 4; round++) {
+        const size = Number.parseFloat(style.fontSize) || 16;
+        const tight = (Number.parseFloat(style.letterSpacing) || 0) / size;
+        const apart = (Number.parseFloat(style.wordSpacing) || 0) / size;
+        const place = {
+          width: room,
+          height: Number.parseFloat(style.maxHeight) || Number.POSITIVE_INFINITY,
+          lines: Number.parseInt(style.getPropertyValue("--lines"), 10) || 1,
+          leading: (Number.parseFloat(style.lineHeight) || size) / size,
+        };
+        const fitted = fitText(t(words), place, (line) => pen.measureText(line).width / em + tight * line.length + apart * (line.split(" ").length - 1));
+        // A hair smaller than it could be: measuring and setting round differently.
+        const next = Math.floor(fitted.size * 0.985 * 10) / 10;
+        if (!next) return;
+        element.style.fontSize = `${next}px`;
+        if (Math.abs(next - size) < 0.2) return;
+      }
     };
     fit(true);
     void document.fonts.ready.then(() => fit(true));

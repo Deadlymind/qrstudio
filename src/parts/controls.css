@@ -77,6 +77,19 @@
 .choices-kinds svg {
   flex: none;
 }
+/* The words are not equally long, and none of them is torn: "WhatsApp", "Événement", "Zentimeter". */
+html:not([lang="en"]) .choices-kinds .choices-row {
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
+}
+html:not([lang="en"]) .choices-kinds .choice {
+  gap: 8px;
+  padding-inline-start: 8px;
+  font-size: 17px;
+}
+html:not([lang="en"]) :is(.choices-kinds, .choices-cells) .choice {
+  overflow-wrap: normal;
+  hyphens: manual;
+}
 
 /*
   Rows without gaps: twelve tiles stand in rows of six, four, three or two, eight in

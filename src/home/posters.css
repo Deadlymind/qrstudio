@@ -72,6 +72,10 @@ html[dir="rtl"] .strip-buttons svg {
   line-height: 0.94;
   letter-spacing: -0.035em;
 }
+/* Accents above and below: "Quéjate aquí", "Giữ lại con dê". */
+html:not([lang="en"]) .bill h3 {
+  line-height: 1.04;
+}
 .bill .fitted {
   --lines: 3;
   max-height: 176px;
