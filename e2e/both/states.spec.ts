@@ -55,7 +55,7 @@ function measure(): Seen {
         const style = getComputedStyle(c);
         if (style.overflowX !== "visible" || style.visibility === "hidden" || style.opacity === "0") isCut = true;
       }
-      for (const word of text.data.matchAll(/[\p{L}\p{M}]{3,}/gu)) {
+      for (const word of text.data.matchAll(/[\p{L}\p{M}]{3,}|\p{N}{2,}/gu)) {
         const range = document.createRange();
         range.setStart(text, word.index);
         range.setEnd(text, word.index + word[0].length);
@@ -68,6 +68,18 @@ function measure(): Seen {
         else if (isButton && !isCut && box.width > 12 && (r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 3 || r.top < box.top - 3)) over.push(word[0]);
       }
     }
+  }
+  // A comma or a full stop at the start of a line belongs to the line before it.
+  const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let text = all.nextNode() as Text | null; text; text = all.nextNode() as Text | null) {
+    const sign = /^\s*([,.;:!?…%)\]»”、。，！？：；）」』،؛؟।])/u.exec(text.data);
+    const before = text.previousSibling;
+    if (!sign || !(before instanceof Element) || !before.checkVisibility() || !getComputedStyle(before).display.startsWith("inline")) continue;
+    const range = document.createRange();
+    range.setStart(text, sign[0].length - 1);
+    range.setEnd(text, sign[0].length);
+    const r = range.getBoundingClientRect();
+    if (r.width > 0 && r.top > before.getBoundingClientRect().bottom - 2) torn.push(`a line begins with “${sign[1]}” after “${(before.textContent ?? "").trim().slice(-18)}”`);
   }
   const near: string[] = [];
   const rows = new Map<Element, Element[]>();

@@ -612,3 +612,14 @@ progress::-moz-progress-bar {
     max-width: 420px;
   }
 }
+
+/* The smallest phones, in other languages: the warning beside the small code keeps to two lines. */
+@media (max-width: 379px) {
+  html:not([lang="en"]) .bar-note .warning-title {
+    gap: 6px;
+    font-size: 15px;
+  }
+  html:not([lang="en"]) .bar-note .hazard {
+    width: 16px;
+  }
+}

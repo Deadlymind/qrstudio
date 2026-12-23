@@ -39,6 +39,10 @@ describe("words", () => {
   it("vanish when there are none", () => {
     expect(fitText("  ", { width: 100, height: 100, lines: 2, leading: 1 }, widthOf)).toEqual({ lines: [], size: 0 });
   });
+  it("stay together where the space between them holds them", () => {
+    expect(piecesOf("Désaccordé\u202f?")).toEqual(["Désaccordé\u202f?"]);
+    expect(piecesOf("Chèvre\u00a0: oui")).toEqual(["Chèvre\u00a0:", "oui"]);
+  });
   it("can be broken in scripts without spaces, and put together again", () => {
     const text = "本日のスープはこちら。";
     const pieces = piecesOf(text);

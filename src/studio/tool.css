@@ -571,3 +571,29 @@
     display: none;
   }
 }
+
+/* The names of the nine photographs and their verdicts stay whole, also where six stand in a row. */
+html:not([lang="en"]) .trial .verdict {
+  gap: 4px;
+  font-size: 13.5px;
+}
+@media (max-width: 400px) {
+  html:not([lang="en"]) .trial {
+    padding-inline: 5px;
+  }
+  html:not([lang="en"]) .trial > strong {
+    font-size: 15px;
+  }
+}
+@media (max-width: 345px) {
+  html:not([lang="en"]) .trial {
+    padding-inline: 3px;
+  }
+  html:not([lang="en"]) .trial > strong {
+    font-size: 14px;
+  }
+  html:not([lang="en"]) .trial .verdict {
+    gap: 2px;
+    font-size: 12.5px;
+  }
+}

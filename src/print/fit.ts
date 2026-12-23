@@ -1,8 +1,8 @@
 /** Sets words as large as they fit into a box, and breaks the lines where that works best. */
 
-/** Pieces that a line may be broken between; a language without spaces is cut into words by the browser. */
+/** Pieces that a line may be broken between, so not at a space that holds two words together. A language without spaces is cut into words by the browser. */
 export function piecesOf(line: string): string[] {
-  const spaced = line.trim().split(/\s+/).filter(Boolean);
+  const spaced = line.trim().split(/[ \t\r\n]+/).filter(Boolean);
   if (!/[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff]/.test(line) || typeof Intl.Segmenter === "undefined") return spaced;
   return spaced.flatMap((part, index) => {
     const words = [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(part)].map(({ segment }) => segment);
