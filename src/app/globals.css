@@ -216,3 +216,14 @@ html:not([lang="en"]) button.p-2 > span.max-w-full {
     font-size: 10.5px;
   }
 }
+
+/* The headings of the three steps stay whole beside each other. */
+@media (min-width: 640px) and (max-width: 767px) {
+  html:not([lang="en"]) li.rounded-2xl.p-5 {
+    padding-inline: 12px;
+  }
+  html:is([lang="ru"], [lang="uk"]) li.rounded-2xl.p-5 > h3.text-lg {
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+}
