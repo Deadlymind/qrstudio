@@ -143,3 +143,9 @@ html:not([lang="en"]) .bill h3 {
     font-size: 17px;
   }
 }
+
+@media (max-width: 345px) {
+  html:not([lang="en"]) .bill-do p {
+    font-size: 15px;
+  }
+}
