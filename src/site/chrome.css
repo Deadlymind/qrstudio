@@ -46,8 +46,7 @@
 .top-menu {
   display: none;
 }
-.top nav a,
-.top nav span {
+.top nav a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
