@@ -183,3 +183,24 @@
   height: auto !important;
   display: block;
 }
+
+/* The names of the five tabs and of the ready-made designs stay whole. */
+html:not([lang="en"]) .grid[data-slot="tabs-list"] > [data-slot="tabs-trigger"] {
+  min-width: min-content;
+  padding-inline: 2px;
+}
+html:not([lang="en"]) .grid[data-slot="tabs-list"] > [data-slot="tabs-trigger"] > span {
+  min-width: min-content;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+@media (max-width: 379px) {
+  html:not([lang="en"]) button > .border-t.px-2\.5 {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 345px) {
+  html:not([lang="en"]) button > .border-t .text-\[10px\] {
+    font-size: 9.4px;
+  }
+}
