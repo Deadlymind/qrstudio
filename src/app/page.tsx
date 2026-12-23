@@ -13,6 +13,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 import { Studio } from "@/components/studio/studio";
 import { EmphasizedMessage } from "@/components/studio/messages";
+import { DesignNote } from "@/design/DesignSwitch";
 import { CONTENT_ICONS } from "@/lib/qr/icons";
 import { CONTENT_TYPES } from "@/lib/qr/content";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
@@ -229,6 +230,7 @@ export default function Home() {
               and no analytics. Codes are rendered with JavaScript on your device, and saved designs are kept in your
               browser&apos;s local storage — clearing your browser data removes them.
             </p>
+            <DesignNote className="mt-3 max-w-3xl text-sm text-white/85" />
           </div>
         </section>
 

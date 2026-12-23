@@ -6,6 +6,10 @@ A free, private QR code generator and design studio. Every code is generated in 
 no database, no accounts, no analytics. Codes are **static**: the content is encoded directly in the pattern,
 so they never expire.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/qrstudio/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 **10 content types**, each encoded in the standard format phone cameras read natively:
@@ -122,7 +126,7 @@ Notes for static mode:
 
 ## Privacy & tracking
 
-- No analytics, cookies, or third-party requests at runtime. Fonts are self-hosted by `next/font` at build time.
+- No analytics, no tracking cookies and no third-party requests at runtime. One cookie remembers the design if somebody changes it. Fonts are self-hosted by `next/font` at build time.
 - Logos are read with `FileReader`/canvas and never uploaded. "Use my current location" uses the browser
   Geolocation API only when clicked.
 - Saved designs are stored under the `qrstudio:designs:v1` key in `localStorage`; clearing browser data removes them.
