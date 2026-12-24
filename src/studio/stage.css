@@ -28,7 +28,7 @@
 /* The sizes are those that parts/fitted.tsx works out for the English words, so nothing
    moves when the page wakes up. */
 .hero h1 {
-  font-size: min(calc((100vw - var(--big) - 2 * var(--edge)) * 0.3504), 21.67svh);
+  font-size: min(calc((100vw - var(--scroll) - var(--big) - 2 * var(--edge)) * 0.3504), 21.67svh);
   line-height: 1;
   letter-spacing: 0;
   word-spacing: 0.04em;
@@ -475,7 +475,7 @@ progress::-moz-progress-bar {
     display: contents;
   }
   .hero h1 {
-    font-size: calc((100vw - 2 * var(--edge)) * 0.1752);
+    font-size: calc((100vw - var(--scroll) - 2 * var(--edge)) * 0.1752);
   }
   .hero .fitted {
     --lines: 1;
