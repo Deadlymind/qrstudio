@@ -160,7 +160,7 @@ export function Studio() {
   useEffect(() => {
     const el = previewRef.current;
     if (!el) return;
-    const io = new IntersectionObserver(([entry]) => setPreviewVisible(entry.isIntersecting), {
+    const io = new IntersectionObserver((entries) => setPreviewVisible(entries[entries.length - 1].isIntersecting), {
       threshold: 0.15,
     });
     io.observe(el);
