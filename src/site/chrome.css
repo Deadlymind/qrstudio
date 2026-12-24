@@ -13,13 +13,6 @@
 }
 :root {
   --edge: clamp(16px, 2.8vw, 40px);
-  /* What the scrollbar of a PC takes from the width: 100vw counts it in, the page does not get it. */
-  --scroll: 0px;
-}
-@media (hover: hover) and (pointer: fine) {
-  :root {
-    --scroll: 17px;
-  }
 }
 .mark {
   display: inline-flex;

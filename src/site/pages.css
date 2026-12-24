@@ -134,6 +134,7 @@ html[dir="rtl"] .answer li {
   color: var(--on-sign);
 }
 .lost > div {
+  container-type: inline-size;
   display: grid;
   justify-items: start;
   gap: 24px;
@@ -141,7 +142,7 @@ html[dir="rtl"] .answer li {
 /* As with the headline of the first page, these are the sizes that parts/fitted.tsx works out. */
 .lost h1 {
   width: 100%;
-  font-size: calc((100vw - var(--scroll) - 2 * var(--edge)) * 0.2174);
+  font-size: calc(100cqw * 0.2174);
   line-height: 0.96;
 }
 .lost .fitted {
@@ -164,6 +165,6 @@ html[dir="rtl"] .answer li {
     width: min(44vw, 78svh);
   }
   .lost h1 {
-    font-size: min(calc((100vw - var(--scroll) - 2 * var(--edge) - min(44vw, 78svh) - clamp(32px, 6vw, 96px)) * 0.2174), 21.5svh);
+    font-size: min(calc(100cqw * 0.2174), 21.5svh);
   }
 }

@@ -38,7 +38,7 @@ async function look(browser: Browser, address: string, width: number, awake: boo
   return last;
 }
 
-for (const width of [820, 1024, 1280, 1440, 1720])
+for (const width of [390, 820, 1024, 1280, 1440, 1720])
   test(`the first look at ${width} pixels is the one that stays`, async ({ browser, baseURL }) => {
     const address = `${baseURL}/`;
     const [before, after] = [await look(browser, address, width, false), await look(browser, address, width, true)];
@@ -46,5 +46,5 @@ for (const width of [820, 1024, 1280, 1440, 1720])
     expect(before.wide, "nothing stands out of the window").toBeLessThanOrEqual(1);
     expect(after.wide, "nor later").toBeLessThanOrEqual(1);
     expect(before.rows, "the headline has as many lines as later").toBe(after.rows);
-    expect(Math.abs(before.size / after.size - 1), `${before.size} pixels, later ${after.size}`).toBeLessThan(0.03);
+    expect(Math.abs(before.size - after.size), `${before.size} pixels, later ${after.size}`).toBeLessThan(1.5);
   });
